@@ -1,0 +1,171 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { usePathname } from "next/navigation";
+import { Home, BedDouble, ReceiptText, MessageCircle } from "lucide-react";
+
+const TAUTAN_NAVIGASI = [
+  { label: "Beranda", href: "/" },
+  { label: "Eksplor Kamar", href: "/#koleksi-kamar", sectionId: "koleksi-kamar" },
+  { label: "Denah & Fasilitas", href: "/#denah-fasilitas", sectionId: "denah-fasilitas" },
+  { label: "FAQ", href: "/#faq", sectionId: "faq" },
+  { label: "Cek Pesanan", href: "/cek-pesanan" },
+];
+
+export function Navbar() {
+  const pathname = usePathname();
+  const [activeHash, setActiveHash] = useState<string>("");
+
+  const scrollKeSection = (sectionId?: string) => {
+    setActiveHash(sectionId ?? "");
+    if (sectionId) {
+      const target = document.getElementById(sectionId);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const isAktif = (href: string, sectionId?: string) => {
+    if (href === "/cek-pesanan") return pathname.startsWith("/cek-pesanan");
+    if (sectionId) return pathname === "/" && activeHash === sectionId;
+    return pathname === "/" && !activeHash;
+  };
+
+  return (
+    <>
+      <div className="sticky top-0 z-50 w-full bg-[#F7F3EC]/85 px-3 pb-2 pt-3 backdrop-blur-md sm:px-6 sm:pb-3 sm:pt-4 lg:px-8">
+        <header className="mx-auto flex h-14 max-w-7xl items-center justify-between rounded-full border border-white/10 bg-[#2C363F]/95 px-3 shadow-lg backdrop-blur-md sm:h-16 sm:px-5">
+          {/* Identitas Brand */}
+          <Link href="/" onClick={() => setActiveHash("")} className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm sm:h-10 sm:w-10">
+              <Image
+                src="/images/hero/Logo-Utama.png"
+                alt="Logo Rakky Griyo Asri"
+                width={40}
+                height={40}
+                className="h-full w-full object-contain p-1"
+                priority
+              />
+            </div>
+            <div className="truncate leading-tight">
+              <p className="truncate text-xs font-semibold text-white sm:text-sm">
+                Rakky Griyo Asri
+              </p>
+              <p className="truncate text-[10px] text-[#E9B97C] sm:text-[11px]">
+                Boutique Kost &amp; Residence
+              </p>
+            </div>
+          </Link>
+
+          {/* Menu Navigasi Tengah (Desktop) */}
+          <nav className="hidden items-center gap-1 rounded-full border border-white/10 bg-white/5 p-1 md:flex">
+            {TAUTAN_NAVIGASI.map((tautan) => {
+              const aktif = isAktif(tautan.href, tautan.sectionId);
+              const className = `rounded-full px-4 py-1.5 text-xs font-medium ${
+                aktif
+                  ? "bg-[#E9B97C] text-[#0D1E2B]"
+                  : "text-slate-200 hover:text-white"
+              }`;
+
+              // Jika sedang di Beranda dan bukan "Cek Pesanan", pakai <button>
+              if (pathname === "/" && tautan.href !== "/cek-pesanan") {
+                return (
+                  <button
+                    key={tautan.label}
+                    type="button"
+                    onClick={() => scrollKeSection(tautan.sectionId)}
+                    className={className}
+                  >
+                    {tautan.label}
+                  </button>
+                );
+              }
+
+              return (
+                <Link
+                  key={tautan.label}
+                  href={tautan.href}
+                  className={className}
+                >
+                  {tautan.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Tombol CTA */}
+          <a
+            href="https://wa.me/628883199088"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#2E6F4E] px-3.5 py-2 text-[11px] font-semibold text-white transition hover:bg-[#24593E] sm:gap-2 sm:px-4 sm:text-xs"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            <span className="sm:hidden">Tanya</span>
+            <span className="hidden sm:inline">Tanya Pemilik</span>
+          </a>
+        </header>
+      </div>
+
+      {/* Bottom Navigation Bar (Khusus Mobile) */}
+      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-slate-200 bg-white/95 px-2 py-2 backdrop-blur-md md:hidden">
+        <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
+          <Link
+            href="/"
+            onClick={() => setActiveHash("")}
+            className={`flex flex-col items-center gap-0.5 text-[10px] ${
+              pathname === "/" && !activeHash
+                ? "font-semibold text-[#0D1E2B]"
+                : "font-medium text-slate-500"
+            }`}
+          >
+            <Home className="h-4 w-4" />
+            Beranda
+          </Link>
+          <Link
+            href="/#koleksi-kamar"
+            onClick={(e) => {
+              if (pathname === "/") {
+                e.preventDefault();
+                scrollKeSection("koleksi-kamar");
+              }
+            }}
+            className={`flex flex-col items-center gap-0.5 text-[10px] ${
+              pathname === "/" && activeHash === "koleksi-kamar"
+                ? "font-semibold text-[#0D1E2B]"
+                : "font-medium text-slate-500"
+            }`}
+          >
+            <BedDouble className="h-4 w-4" />
+            Kamar
+          </Link>
+          <Link
+            href="/cek-pesanan"
+            className={`flex flex-col items-center gap-0.5 text-[10px] ${
+              pathname.startsWith("/cek-pesanan")
+                ? "font-semibold text-[#0D1E2B]"
+                : "font-medium text-slate-500"
+            }`}
+          >
+            <ReceiptText className="h-4 w-4" />
+            Pesanan
+          </Link>
+          <a
+            href="https://wa.me/628883199088"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex flex-col items-center gap-0.5 text-[10px] font-medium text-[#1C6E4B]"
+          >
+            <MessageCircle className="h-4 w-4" />
+            Chat
+          </a>
+        </div>
+      </nav>
+    </>
+  );
+}
