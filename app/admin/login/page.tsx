@@ -27,7 +27,7 @@ export default function AdminLoginPage() {
 
     setTimeout(() => {
       if (email.trim() === DUMMY_EMAIL && password === DUMMY_PASSWORD) {
-        router.push("/admin/dashboard");
+        router.push("/admin/");
       } else {
         setError("Email atau kata sandi salah. Gunakan akun demo pemilik.");
         setLoading(false);

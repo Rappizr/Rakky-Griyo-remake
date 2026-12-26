@@ -3,20 +3,14 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  LayoutGrid,
-  BedDouble,
-  Users,
-  Wallet,
-  Settings,
   Building2,
   DoorOpen,
-  ExternalLink,
   Plus,
   UserPlus,
   ReceiptText,
   Menu,
-  X,
 } from "lucide-react";
+import { AdminSidebar } from "@/app/admin/AdminSidebar";
 
 type StatusPesanan = "Perlu Verifikasi" | "Aktif" | "Ditolak";
 type FilterTab = "semua" | "verifikasi" | "aktif";
@@ -104,117 +98,11 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="flex min-h-screen bg-[#F5F2EC] text-[#0D1E2B]">
-      {/* Overlay Mobile */}
-      {sidebarTerbuka && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
-          onClick={() => setSidebarTerbuka(false)}
-        />
-      )}
-
-      {/* ==================== SIDEBAR ==================== */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col justify-between bg-[#0D1E2B] px-4 py-6 text-white transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
-          sidebarTerbuka ? "translate-x-0" : "-translate-x-full"
-        }`}
-      >
-        <div>
-          {/* Logo & Nama Brand */}
-          <div className="flex items-center justify-between px-2">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#F4F4F4] p-1 shadow-sm">
-                <img
-                  src="/images/hero/Logo-Utama.png"
-                  alt="Logo Rakky Griyo Asri"
-                  className="h-full w-full object-contain"
-                />
-              </div>
-              <div className="leading-tight">
-                <p className="font-serif text-sm font-bold text-white">
-                  Rakky Griyo Asri
-                </p>
-                <p className="text-[11px] text-slate-400">
-                  Owner Luxury Portal
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSidebarTerbuka(false)}
-              className="rounded-lg p-1 text-slate-400 hover:bg-white/10 lg:hidden"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-
-          {/* Menu Navigasi */}
-          <nav className="mt-8 space-y-1.5 text-xs font-medium">
-            <Link
-              href="/admin/dashboard"
-              className="flex items-center gap-3 rounded-full bg-[#D4A373] px-4 py-2.5 font-semibold text-[#0D1E2B] shadow-xs"
-            >
-              <LayoutGrid className="h-4 w-4" />
-              Dashboard
-            </Link>
-            <button
-              type="button"
-              className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-slate-300 transition hover:bg-white/5 hover:text-white"
-            >
-              <BedDouble className="h-4 w-4" />
-              Kelola Kamar
-            </button>
-            <button
-              type="button"
-              className="flex w-full items-center justify-between rounded-full px-4 py-2.5 text-slate-300 transition hover:bg-white/5 hover:text-white"
-            >
-              <span className="flex items-center gap-3">
-                <Users className="h-4 w-4" />
-                Pesanan &amp; Penyewa
-              </span>
-              {jumlahVerifikasi > 0 && (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#D4A373] text-[10px] font-bold text-[#0D1E2B]">
-                  {jumlahVerifikasi}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-slate-300 transition hover:bg-white/5 hover:text-white"
-            >
-              <Wallet className="h-4 w-4" />
-              Keuangan
-            </button>
-            <button
-              type="button"
-              className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-slate-300 transition hover:bg-white/5 hover:text-white"
-            >
-              <Settings className="h-4 w-4" />
-              Pengaturan Kost
-            </button>
-          </nav>
-        </div>
-
-        {/* Bagian Bawah Sidebar */}
-        <div className="space-y-4">
-          <Link
-            href="/"
-            className="flex items-center justify-between rounded-full border border-white/20 px-4 py-2.5 text-xs font-medium text-slate-200 transition hover:bg-white/10"
-          >
-            <span>Buka Website Publik</span>
-            <ExternalLink className="h-3.5 w-3.5 text-[#D4A373]" />
-          </Link>
-
-          <div className="flex items-center gap-3 border-t border-white/10 px-2 pt-4">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#D4A373] text-xs font-bold text-[#0D1E2B]">
-              HR
-            </div>
-            <div className="leading-tight">
-              <p className="text-xs font-semibold text-white">Hendra Rakky</p>
-              <p className="text-[11px] text-slate-400">Pemilik Kost</p>
-            </div>
-          </div>
-        </div>
-      </aside>
+      <AdminSidebar
+        terbuka={sidebarTerbuka}
+        onTutup={() => setSidebarTerbuka(false)}
+        jumlahVerifikasi={jumlahVerifikasi}
+      />
 
       {/* ==================== KONTEN UTAMA ==================== */}
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -241,26 +129,25 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
+            <Link
+              href="/admin/dashboard/pesanan"
               className="inline-flex items-center gap-2 rounded-full bg-[#D4A373] px-4 py-2.5 text-xs font-semibold text-[#0D1E2B] transition hover:bg-[#c69362]"
             >
               <UserPlus className="h-3.5 w-3.5" />
               Catat Pesanan
-            </button>
-            <button
-              type="button"
+            </Link>
+            <Link
+              href="/admin/dashboard/kamar"
               className="inline-flex items-center gap-2 rounded-full bg-[#0D1E2B] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#193042]"
             >
               <Plus className="h-3.5 w-3.5" />
               Tambah Kamar Baru
-            </button>
+            </Link>
           </div>
         </div>
 
         {/* 4 Kartu Statistik */}
         <section className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {/* Total Kamar */}
           <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-5 shadow-xs">
             <div className="flex items-center justify-between text-xs text-[#0D1E2B]/60">
               <span>Total Kamar</span>
@@ -272,7 +159,6 @@ export default function AdminDashboardPage() {
             </p>
           </div>
 
-          {/* Tingkat Hunian */}
           <div className="flex items-center justify-between rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-5 shadow-xs">
             <div>
               <p className="text-xs text-[#0D1E2B]/60">Tingkat Hunian</p>
@@ -281,7 +167,6 @@ export default function AdminDashboardPage() {
                 14 dari 16 terisi
               </p>
             </div>
-            {/* Donut SVG 87.5% */}
             <svg className="h-16 w-16 -rotate-90" viewBox="0 0 64 64">
               <circle
                 cx="32"
@@ -304,7 +189,6 @@ export default function AdminDashboardPage() {
             </svg>
           </div>
 
-          {/* Kamar Kosong */}
           <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-5 shadow-xs">
             <div className="flex items-center justify-between text-xs text-[#0D1E2B]/60">
               <span>Kamar Kosong</span>
@@ -315,16 +199,15 @@ export default function AdminDashboardPage() {
               <span className="text-[11px] text-[#0D1E2B]/55">
                 VIP A1 &amp; Deluxe B3
               </span>
-              <button
-                type="button"
+              <Link
+                href="/admin/dashboard/kamar"
                 className="rounded-full bg-[#EAE5DC] px-3 py-1 text-[10px] font-semibold text-[#0D1E2B] hover:bg-[#DDD5C8]"
               >
                 Kelola
-              </button>
+              </Link>
             </div>
           </div>
 
-          {/* Pendapatan Bulan Ini */}
           <div className="rounded-3xl bg-[#0D1E2B] p-5 text-white shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-xs text-[#D4A373]">
@@ -369,7 +252,7 @@ export default function AdminDashboardPage() {
           <div className="mt-5 w-full overflow-x-auto">
             <svg
               viewBox="0 0 800 200"
-              className="h-48 w-full min-w-[540px]"
+              className="h-48 w-full min-w-135"
               preserveAspectRatio="none"
             >
               <defs>
@@ -379,7 +262,6 @@ export default function AdminDashboardPage() {
                 </linearGradient>
               </defs>
 
-              {/* Garis Bantu Putus-putus */}
               {[40, 85, 130, 175].map((y) => (
                 <line
                   key={y}
@@ -393,19 +275,16 @@ export default function AdminDashboardPage() {
                 />
               ))}
 
-              {/* Area Pendapatan */}
               <path
                 d="M 0 135 C 120 120, 200 95, 320 98 C 440 100, 560 60, 680 42 C 740 33, 770 28, 800 24 L 800 185 L 0 185 Z"
                 fill="url(#gradPendapatan)"
               />
-              {/* Garis Pendapatan */}
               <path
                 d="M 0 135 C 120 120, 200 95, 320 98 C 440 100, 560 60, 680 42 C 740 33, 770 28, 800 24"
                 fill="none"
                 stroke="#D4A373"
                 strokeWidth="3"
               />
-              {/* Garis Okupansi (Putus-putus Hijau) */}
               <path
                 d="M 0 152 C 160 142, 300 120, 480 96 C 620 78, 720 68, 800 62"
                 fill="none"
@@ -414,7 +293,7 @@ export default function AdminDashboardPage() {
                 strokeDasharray="6 5"
               />
             </svg>
-            <div className="mt-2 grid min-w-[540px] grid-cols-6 text-center text-[11px] text-[#0D1E2B]/60">
+            <div className="mt-2 grid min-w-135 grid-cols-6 text-center text-[11px] text-[#0D1E2B]/60">
               <span>Jul</span>
               <span>Agu</span>
               <span>Sep</span>
@@ -469,7 +348,7 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="mt-5 overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left text-xs">
+            <table className="w-full min-w-170 text-left text-xs">
               <thead>
                 <tr className="rounded-xl bg-[#ECE7DF] text-[11px] font-semibold text-[#0D1E2B]/65">
                   <th className="rounded-l-xl px-4 py-3">Penghuni</th>
