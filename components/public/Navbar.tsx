@@ -18,6 +18,8 @@ export function Navbar() {
   const pathname = usePathname();
   const [activeHash, setActiveHash] = useState<string>("");
 
+  if (pathname.startsWith("/checkout")) return null;
+
   const scrollKeSection = (sectionId?: string) => {
     setActiveHash(sectionId ?? "");
     if (sectionId) {
@@ -32,16 +34,21 @@ export function Navbar() {
 
   const isAktif = (href: string, sectionId?: string) => {
     if (href === "/cek-pesanan") return pathname.startsWith("/cek-pesanan");
+    if (sectionId === "koleksi-kamar" && pathname.startsWith("/kamar")) return true;
     if (sectionId) return pathname === "/" && activeHash === sectionId;
     return pathname === "/" && !activeHash;
   };
 
   return (
     <>
-      <div className="sticky top-0 z-50 w-full bg-[#F7F3EC]/85 px-3 pb-2 pt-3 backdrop-blur-md sm:px-6 sm:pb-3 sm:pt-4 lg:px-8">
+      <div className="sticky top-0 z-50 hidden w-full bg-[#F7F3EC]/85 px-3 pb-2 pt-3 backdrop-blur-md sm:px-6 sm:pb-3 sm:pt-4 md:block lg:px-8">
         <header className="mx-auto flex h-14 max-w-7xl items-center justify-between rounded-full border border-white/10 bg-[#2C363F]/95 px-3 shadow-lg backdrop-blur-md sm:h-16 sm:px-5">
           {/* Identitas Brand */}
-          <Link href="/" onClick={() => setActiveHash("")} className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <Link
+            href="/"
+            onClick={() => setActiveHash("")}
+            className="flex min-w-0 items-center gap-2.5 sm:gap-3"
+          >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm sm:h-10 sm:w-10">
               <Image
                 src="/images/hero/Logo-Utama.png"
@@ -105,7 +112,7 @@ export function Navbar() {
             rel="noopener noreferrer"
             className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#2E6F4E] px-3.5 py-2 text-[11px] font-semibold text-white transition hover:bg-[#24593E] sm:gap-2 sm:px-4 sm:text-xs"
           >
-            <MessageCircle className="h-3.5 w-3.5" />
+            <MessageCircle className="h-3.5 w-3.5 shrink-0" />
             <span className="sm:hidden">Tanya</span>
             <span className="hidden sm:inline">Tanya Pemilik</span>
           </a>
@@ -136,7 +143,8 @@ export function Navbar() {
               }
             }}
             className={`flex flex-col items-center gap-0.5 text-[10px] ${
-              pathname === "/" && activeHash === "koleksi-kamar"
+              pathname.startsWith("/kamar") ||
+              (pathname === "/" && activeHash === "koleksi-kamar")
                 ? "font-semibold text-[#0D1E2B]"
                 : "font-medium text-slate-500"
             }`}
