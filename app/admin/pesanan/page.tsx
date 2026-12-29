@@ -11,6 +11,8 @@ import {
   CalendarClock,
   ReceiptText,
   Menu,
+  X,
+  Check,
 } from "lucide-react";
 import { AdminSidebar } from "@/app/admin/AdminSidebar";
 
@@ -85,6 +87,21 @@ export default function AdminPesananPage() {
   const [filterTab, setFilterTab] = useState<FilterTab>("semua");
   const [cari, setCari] = useState("");
 
+  // State modal pop-up Tambah / Edit
+  const [modeForm, setModeForm] = useState<"tambah" | "edit" | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [formPenghuni, setFormPenghuni] = useState("");
+  const [formTelepon, setFormTelepon] = useState("");
+  const [formKamar, setFormKamar] = useState("");
+  const [formPeriode, setFormPeriode] = useState("");
+  const [formNominal, setFormNominal] = useState("");
+  const [formStatus, setFormStatus] =
+    useState<StatusPesanan>("Perlu Verifikasi");
+
+  // State modal pop-up konfirmasi hapus & notifikasi
+  const [pesananHapus, setPesananHapus] = useState<Pesanan | null>(null);
+  const [pesanNotif, setPesanNotif] = useState("");
+
   const jumlahVerifikasi = useMemo(
     () => data.filter((d) => d.status === "Perlu Verifikasi").length,
     [data]
@@ -110,16 +127,92 @@ export default function AdminPesananPage() {
     });
   }, [data, filterTab, cari]);
 
+  const tampilkanNotif = (teks: string) => {
+    setPesanNotif(teks);
+    setTimeout(() => setPesanNotif(""), 2500);
+  };
+
+  const bukaFormTambah = () => {
+    setModeForm("tambah");
+    setEditId(null);
+    setFormPenghuni("");
+    setFormTelepon("");
+    setFormKamar("VIP Suite A1");
+    setFormPeriode("01 Jan 2027 – 01 Feb 2027");
+    setFormNominal("2400000");
+    setFormStatus("Perlu Verifikasi");
+  };
+
+  const bukaFormEdit = (item: Pesanan) => {
+    setModeForm("edit");
+    setEditId(item.id);
+    setFormPenghuni(item.penghuni);
+    setFormTelepon(item.telepon);
+    setFormKamar(item.kamar);
+    setFormPeriode(item.periode);
+    setFormNominal(String(item.nominal));
+    setFormStatus(item.status);
+  };
+
+  const tutupForm = () => {
+    setModeForm(null);
+    setEditId(null);
+  };
+
+  const handleSubmitForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formPenghuni.trim()) return;
+
+    if (modeForm === "tambah") {
+      const kodeAcak = `RGA-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+      const pesananBaru: Pesanan = {
+        id: String(Date.now()),
+        kode: kodeAcak,
+        penghuni: formPenghuni.trim(),
+        telepon: formTelepon.trim() || "-",
+        kamar: formKamar.trim() || "-",
+        periode: formPeriode.trim() || "-",
+        nominal: Number(formNominal) || 0,
+        status: formStatus,
+      };
+      setData((prev) => [pesananBaru, ...prev]);
+      tampilkanNotif("Pesanan baru berhasil ditambahkan.");
+    } else if (modeForm === "edit" && editId) {
+      setData((prev) =>
+        prev.map((item) =>
+          item.id === editId
+            ? {
+                ...item,
+                penghuni: formPenghuni.trim(),
+                telepon: formTelepon.trim() || "-",
+                kamar: formKamar.trim() || "-",
+                periode: formPeriode.trim() || "-",
+                nominal: Number(formNominal) || 0,
+                status: formStatus,
+              }
+            : item
+        )
+      );
+      tampilkanNotif("Data pesanan berhasil diperbarui.");
+    }
+
+    tutupForm();
+  };
+
   const toggleVerifikasi = (id: string) => {
     setData((prev) =>
       prev.map((item) =>
         item.id === id ? { ...item, status: "Aktif" } : item
       )
     );
+    tampilkanNotif("Pesanan berhasil diverifikasi & diaktifkan.");
   };
 
-  const hapusData = (id: string) => {
+  const konfirmasiHapus = (id: string) => {
     setData((prev) => prev.filter((item) => item.id !== id));
+    setPesananHapus(null);
+    if (editId === id) tutupForm();
+    tampilkanNotif("Pesanan berhasil dihapus.");
   };
 
   return (
@@ -155,6 +248,7 @@ export default function AdminPesananPage() {
 
           <button
             type="button"
+            onClick={bukaFormTambah}
             className="inline-flex w-fit items-center gap-2 rounded-full bg-[#0D1E2B] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#193042]"
           >
             <UserPlus className="h-3.5 w-3.5" />
@@ -162,12 +256,22 @@ export default function AdminPesananPage() {
           </button>
         </div>
 
+        {/* Notifikasi Inline */}
+        {pesanNotif && (
+          <div className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-[#D9F2E2] px-4 py-2.5 text-xs font-semibold text-[#1C6E4B]">
+            <Check className="h-4 w-4" />
+            {pesanNotif}
+          </div>
+        )}
+
         {/* 3 Kartu Statistik */}
         <section className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="flex items-center justify-between rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-5 shadow-xs">
             <div>
               <p className="text-xs text-[#0D1E2B]/60">Penghuni Aktif</p>
-              <p className="mt-2 font-serif text-3xl font-bold">14</p>
+              <p className="mt-2 font-serif text-3xl font-bold">
+                {jumlahAktif}
+              </p>
             </div>
             <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#D9F2E2] text-[#1C6E4B]">
               <Users className="h-5 w-5" />
@@ -261,69 +365,260 @@ export default function AdminPesananPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#0D1E2B]/8">
-                {dataTersaring.map((item) => (
-                  <tr key={item.id} className="hover:bg-white/60">
-                    <td className="px-4 py-3.5">
-                      <p className="font-mono text-[10px] font-semibold text-[#9A6A2C]">
-                        {item.kode}
-                      </p>
-                      <p className="font-semibold text-[#0D1E2B]">
-                        {item.penghuni}
-                      </p>
-                      <p className="text-[11px] text-[#0D1E2B]/55">
-                        {item.telepon}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3.5 font-medium">{item.kamar}</td>
-                    <td className="px-4 py-3.5 text-[#0D1E2B]/70">
-                      {item.periode}
-                    </td>
-                    <td className="px-4 py-3.5 font-bold">
-                      {formatRupiah(item.nominal)}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      {item.status === "Perlu Verifikasi" ? (
-                        <button
-                          type="button"
-                          onClick={() => toggleVerifikasi(item.id)}
-                          title="Klik untuk setujui / aktifkan"
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#F8EBD8] px-3 py-1 text-[11px] font-semibold text-[#9A6A2C] hover:bg-[#f2dec0]"
-                        >
-                          <ReceiptText className="h-3.5 w-3.5" />
-                          Verifikasi
-                        </button>
-                      ) : (
-                        <span className="inline-block rounded-full bg-[#D9F2E2] px-3 py-1 text-[11px] font-semibold text-[#1C6E4B]">
-                          Aktif
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#ECE7DF] text-[#0D1E2B] hover:bg-[#E0D9CE]"
-                          aria-label="Edit pesanan"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => hapusData(item.id)}
-                          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FBEAE8] text-[#B33A3A] hover:bg-[#F5D6D2]"
-                          aria-label="Hapus pesanan"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                {dataTersaring.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="px-4 py-8 text-center text-[#0D1E2B]/55"
+                    >
+                      Tidak ada pesanan yang cocok dengan filter.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  dataTersaring.map((item) => (
+                    <tr key={item.id} className="hover:bg-white/60">
+                      <td className="px-4 py-3.5">
+                        <p className="font-mono text-[10px] font-semibold text-[#9A6A2C]">
+                          {item.kode}
+                        </p>
+                        <p className="font-semibold text-[#0D1E2B]">
+                          {item.penghuni}
+                        </p>
+                        <p className="text-[11px] text-[#0D1E2B]/55">
+                          {item.telepon}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3.5 font-medium">{item.kamar}</td>
+                      <td className="px-4 py-3.5 text-[#0D1E2B]/70">
+                        {item.periode}
+                      </td>
+                      <td className="px-4 py-3.5 font-bold">
+                        {formatRupiah(item.nominal)}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        {item.status === "Perlu Verifikasi" ? (
+                          <button
+                            type="button"
+                            onClick={() => toggleVerifikasi(item.id)}
+                            title="Klik untuk setujui / aktifkan"
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[#F8EBD8] px-3 py-1 text-[11px] font-semibold text-[#9A6A2C] hover:bg-[#f2dec0]"
+                          >
+                            <ReceiptText className="h-3.5 w-3.5" />
+                            Verifikasi
+                          </button>
+                        ) : (
+                          <span className="inline-block rounded-full bg-[#D9F2E2] px-3 py-1 text-[11px] font-semibold text-[#1C6E4B]">
+                            Aktif
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => bukaFormEdit(item)}
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#ECE7DF] text-[#0D1E2B] hover:bg-[#E0D9CE]"
+                            aria-label="Edit pesanan"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPesananHapus(item)}
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FBEAE8] text-[#B33A3A] hover:bg-[#F5D6D2]"
+                            aria-label="Hapus pesanan"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
         </section>
       </main>
+
+      {/* MODAL POP-UP TAMBAH / EDIT PESANAN */}
+      {modeForm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={tutupForm}
+        >
+          <form
+            onSubmit={handleSubmitForm}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-[#0D1E2B]/12 bg-[#FAF8F4] p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-lg font-bold">
+                {modeForm === "tambah"
+                  ? "Catat Pesanan Baru"
+                  : "Edit Data Pesanan"}
+              </h2>
+              <button
+                type="button"
+                onClick={tutupForm}
+                className="rounded-full p-1.5 text-[#0D1E2B]/60 hover:bg-[#ECE7DF]"
+                aria-label="Tutup modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
+                  Nama Penghuni
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formPenghuni}
+                  onChange={(e) => setFormPenghuni(e.target.value)}
+                  placeholder="Contoh: Budi Santoso"
+                  className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs outline-none focus:border-[#0D1E2B] focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
+                  Nomor Telepon / WA
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formTelepon}
+                  onChange={(e) => setFormTelepon(e.target.value)}
+                  placeholder="0812-xxxx-xxxx"
+                  className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs outline-none focus:border-[#0D1E2B] focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
+                  Kamar
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formKamar}
+                  onChange={(e) => setFormKamar(e.target.value)}
+                  placeholder="VIP Suite A1"
+                  className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs outline-none focus:border-[#0D1E2B] focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
+                  Nominal (Rp)
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  value={formNominal}
+                  onChange={(e) => setFormNominal(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs outline-none focus:border-[#0D1E2B] focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
+                  Periode Sewa
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formPeriode}
+                  onChange={(e) => setFormPeriode(e.target.value)}
+                  placeholder="01 Jan 2027 – 01 Feb 2027"
+                  className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs outline-none focus:border-[#0D1E2B] focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
+                  Status Pesanan
+                </label>
+                <select
+                  value={formStatus}
+                  onChange={(e) =>
+                    setFormStatus(e.target.value as StatusPesanan)
+                  }
+                  className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs font-medium outline-none focus:border-[#0D1E2B] focus:bg-white"
+                >
+                  <option value="Perlu Verifikasi">Perlu Verifikasi</option>
+                  <option value="Aktif">Aktif</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={tutupForm}
+                className="rounded-full bg-[#ECE7DF] px-5 py-2.5 text-xs font-semibold text-[#0D1E2B] transition hover:bg-[#DDD5C8]"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="rounded-full bg-[#0D1E2B] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#193042]"
+              >
+                {modeForm === "tambah" ? "Simpan Pesanan" : "Simpan Perubahan"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL POP-UP KONFIRMASI HAPUS */}
+      {pesananHapus && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={() => setPesananHapus(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl border border-[#0D1E2B]/12 bg-[#FAF8F4] p-6 text-center shadow-2xl"
+          >
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#FBEAE8] text-[#B33A3A]">
+              <Trash2 className="h-5 w-5" />
+            </div>
+
+            <h3 className="mt-4 font-serif text-lg font-bold text-[#0D1E2B]">
+              Hapus Pesanan?
+            </h3>
+            <p className="mt-1.5 text-xs text-[#0D1E2B]/65">
+              Yakin ingin menghapus pesanan atas nama{" "}
+              <span className="font-semibold text-[#0D1E2B]">
+                {pesananHapus.penghuni}
+              </span>{" "}
+              ({pesananHapus.kode})? Tindakan ini tidak bisa dibatalkan.
+            </p>
+
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPesananHapus(null)}
+                className="rounded-full bg-[#ECE7DF] py-2.5 text-xs font-semibold text-[#0D1E2B] transition hover:bg-[#DDD5C8]"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => konfirmasiHapus(pesananHapus.id)}
+                className="rounded-full bg-[#B33A3A] py-2.5 text-xs font-semibold text-white transition hover:bg-[#962f2f]"
+              >
+                Ya, Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
