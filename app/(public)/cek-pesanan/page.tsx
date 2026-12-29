@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Search,
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   Hourglass,
   KeyRound,
@@ -41,7 +42,8 @@ const DATA_PESANAN_DUMMY: Record<string, DataPesanan> = {
     unitKamar: "Rumah A1 (Lantai 2)",
     periode: "01 Des 2026 – 01 Jan 2027 (1 Bulan)",
     total: "Rp 2.900.000",
-    lokasi: "Dusun Jiyu, Ds. Jiyu, Kec. Kutorejo, Kab. Mojokerto, Prov. Jawa Timur",
+    lokasi:
+      "Dusun Jiyu, Ds. Jiyu, Kec. Kutorejo, Kab. Mojokerto, Prov. Jawa Timur",
   },
   "RGA-2026-0915": {
     kodeBooking: "RGA-2026-0915",
@@ -54,7 +56,8 @@ const DATA_PESANAN_DUMMY: Record<string, DataPesanan> = {
     unitKamar: "Rumah B3 (Lantai 1)",
     periode: "01 Des 2026 – 01 Jan 2027 (1 Bulan)",
     total: "Rp 1.850.000",
-    lokasi: "Dusun Jiyu, Ds. Jiyu, Kec. Kutorejo, Kab. Mojokerto, Prov. Jawa Timur",
+    lokasi:
+      "Dusun Jiyu, Ds. Jiyu, Kec. Kutorejo, Kab. Mojokerto, Prov. Jawa Timur",
   },
 };
 
@@ -124,8 +127,8 @@ export default function HalamanCekPesanan() {
             Lacak Status Pesanan Kost
           </h1>
           <p className="mt-2.5 text-sm text-slate-600">
-            Masukkan kode booking Anda untuk melihat progres verifikasi pemilik dan mengunduh
-            kuitansi digital.
+            Masukkan kode booking Anda untuk melihat progres verifikasi pemilik
+            dan mengunduh kuitansi digital.
           </p>
         </div>
 
@@ -163,7 +166,9 @@ export default function HalamanCekPesanan() {
             {/* Baris Atas: Kode Booking + Badge Status */}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-medium text-slate-500">Kode Booking</p>
+                <p className="text-[11px] font-medium text-slate-500">
+                  Kode Booking
+                </p>
                 <p className="mt-0.5 text-xl font-bold tracking-wide text-[#0D1E2B] sm:text-2xl">
                   {pesanan.kodeBooking}
                 </p>
@@ -190,9 +195,13 @@ export default function HalamanCekPesanan() {
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
                 <div className="flex items-center gap-2 text-emerald-700">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span className="text-xs font-semibold">1. Pesanan Dibuat</span>
+                  <span className="text-xs font-semibold">
+                    1. Pesanan Dibuat
+                  </span>
                 </div>
-                <p className="mt-1.5 text-[11px] text-slate-600">{pesanan.waktuDibuat}</p>
+                <p className="mt-1.5 text-[11px] text-slate-600">
+                  {pesanan.waktuDibuat}
+                </p>
               </div>
 
               {/* Langkah 2 */}
@@ -209,7 +218,9 @@ export default function HalamanCekPesanan() {
                   }`}
                 >
                   <Hourglass className="h-4 w-4 shrink-0" />
-                  <span className="text-xs font-semibold">2. Verifikasi Pemilik</span>
+                  <span className="text-xs font-semibold">
+                    2. Verifikasi Pemilik
+                  </span>
                 </div>
                 <p className="mt-1.5 text-[11px] text-slate-600">
                   {pesanan.estimasiVerifikasi}
@@ -230,9 +241,13 @@ export default function HalamanCekPesanan() {
                   }`}
                 >
                   <KeyRound className="h-4 w-4 shrink-0" />
-                  <span className="text-xs font-semibold">3. Kamar Dikonfirmasi</span>
+                  <span className="text-xs font-semibold">
+                    3. Kamar Dikonfirmasi
+                  </span>
                 </div>
-                <p className="mt-1.5 text-[11px] text-slate-600">{pesanan.catatanKunci}</p>
+                <p className="mt-1.5 text-[11px] text-slate-600">
+                  {pesanan.catatanKunci}
+                </p>
               </div>
             </div>
 
@@ -250,15 +265,21 @@ export default function HalamanCekPesanan() {
               <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <p className="text-[11px] text-slate-500">Nama Penyewa</p>
-                  <p className="mt-0.5 text-sm font-bold text-[#0D1E2B]">{pesanan.namaPenyewa}</p>
+                  <p className="mt-0.5 text-sm font-bold text-[#0D1E2B]">
+                    {pesanan.namaPenyewa}
+                  </p>
                 </div>
                 <div>
                   <p className="text-[11px] text-slate-500">Unit Rumah</p>
-                  <p className="mt-0.5 text-sm font-bold text-[#0D1E2B]">{pesanan.unitKamar}</p>
+                  <p className="mt-0.5 text-sm font-bold text-[#0D1E2B]">
+                    {pesanan.unitKamar}
+                  </p>
                 </div>
                 <div>
                   <p className="text-[11px] text-slate-500">Periode Sewa</p>
-                  <p className="mt-0.5 text-sm font-bold text-[#0D1E2B]">{pesanan.periode}</p>
+                  <p className="mt-0.5 text-sm font-bold text-[#0D1E2B]">
+                    {pesanan.periode}
+                  </p>
                 </div>
                 <div>
                   <p className="text-[11px] text-slate-500">Total Dibayarkan</p>
@@ -272,7 +293,9 @@ export default function HalamanCekPesanan() {
                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9C6F3E]" />
                 <div>
                   <p className="text-[11px] text-slate-500">Lokasi Properti</p>
-                  <p className="mt-0.5 font-semibold text-[#0D1E2B]">{pesanan.lokasi}</p>
+                  <p className="mt-0.5 font-semibold text-[#0D1E2B]">
+                    {pesanan.lokasi}
+                  </p>
                 </div>
               </div>
             </div>
@@ -300,6 +323,24 @@ export default function HalamanCekPesanan() {
             </div>
           </div>
         )}
+
+        {/* Banner Ajakan Login Penghuni */}
+        <div className="mx-auto mt-6 flex w-full max-w-3xl flex-col items-start justify-between gap-3 rounded-3xl border border-[#0D1E2B]/10 bg-[#0D1E2B] p-5 text-white sm:flex-row sm:items-center sm:px-6 print:hidden">
+          <div>
+            <p className="text-sm font-bold">Sudah jadi penghuni tetap?</p>
+            <p className="mt-0.5 text-xs text-slate-300">
+              Masuk dengan Nomor WhatsApp / Kode Booking dan 6 digit PIN untuk
+              melihat tagihan, perpanjang sewa, dan riwayat pembayaran.
+            </p>
+          </div>
+          <Link
+            href="/penghuni/login"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#D4A373] px-5 py-2.5 text-xs font-semibold text-[#0D1E2B] transition hover:bg-[#c69362]"
+          >
+            Masuk Portal Penghuni
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </div>
     </div>
   );

@@ -4,12 +4,22 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Home, BedDouble, ReceiptText, MessageCircle } from "lucide-react";
+import {
+  Home,
+  BedDouble,
+  ReceiptText,
+  MessageCircle,
+  UserRound,
+} from "lucide-react";
 
 const TAUTAN_NAVIGASI = [
   { label: "Beranda", href: "/" },
   { label: "Eksplor Kamar", href: "/#koleksi-kamar", sectionId: "koleksi-kamar" },
-  { label: "Denah & Fasilitas", href: "/#denah-fasilitas", sectionId: "denah-fasilitas" },
+  {
+    label: "Denah & Fasilitas",
+    href: "/#denah-fasilitas",
+    sectionId: "denah-fasilitas",
+  },
   { label: "FAQ", href: "/#faq", sectionId: "faq" },
   { label: "Cek Pesanan", href: "/cek-pesanan" },
 ];
@@ -18,7 +28,13 @@ export function Navbar() {
   const pathname = usePathname();
   const [activeHash, setActiveHash] = useState<string>("");
 
-  if (pathname.startsWith("/checkout")) return null;
+  // Sembunyikan Navbar di halaman checkout & seluruh portal penghuni (login + dashboard)
+  if (
+    pathname.startsWith("/checkout") ||
+    pathname.startsWith("/penghuni")
+  ) {
+    return null;
+  }
 
   const scrollKeSection = (sectionId?: string) => {
     setActiveHash(sectionId ?? "");
@@ -34,7 +50,8 @@ export function Navbar() {
 
   const isAktif = (href: string, sectionId?: string) => {
     if (href === "/cek-pesanan") return pathname.startsWith("/cek-pesanan");
-    if (sectionId === "koleksi-kamar" && pathname.startsWith("/kamar")) return true;
+    if (sectionId === "koleksi-kamar" && pathname.startsWith("/kamar"))
+      return true;
     if (sectionId) return pathname === "/" && activeHash === sectionId;
     return pathname === "/" && !activeHash;
   };
@@ -79,7 +96,6 @@ export function Navbar() {
                   : "text-slate-200 hover:text-white"
               }`;
 
-              // Jika sedang di Beranda dan bukan "Cek Pesanan", pakai <button>
               if (pathname === "/" && tautan.href !== "/cek-pesanan") {
                 return (
                   <button
@@ -105,23 +121,33 @@ export function Navbar() {
             })}
           </nav>
 
-          {/* Tombol CTA */}
-          <a
-            href="https://wa.me/628883199088"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#2E6F4E] px-3.5 py-2 text-[11px] font-semibold text-white transition hover:bg-[#24593E] sm:gap-2 sm:px-4 sm:text-xs"
-          >
-            <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-            <span className="sm:hidden">Tanya</span>
-            <span className="hidden sm:inline">Tanya Pemilik</span>
-          </a>
+          {/* Tombol Masuk Penghuni + CTA WA */}
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/penghuni/login"
+              className="hidden items-center gap-1.5 rounded-full border border-white/25 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/10 sm:inline-flex"
+            >
+              <UserRound className="h-3.5 w-3.5" />
+              Masuk
+            </Link>
+
+            <a
+              href="https://wa.me/628883199088"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#2E6F4E] px-3.5 py-2 text-[11px] font-semibold text-white transition hover:bg-[#24593E] sm:gap-2 sm:px-4 sm:text-xs"
+            >
+              <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+              <span className="sm:hidden">Tanya</span>
+              <span className="hidden sm:inline">Tanya Pemilik</span>
+            </a>
+          </div>
         </header>
       </div>
 
       {/* Bottom Navigation Bar (Khusus Mobile) */}
       <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-slate-200 bg-white/95 px-2 py-2 backdrop-blur-md md:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
           <Link
             href="/"
             onClick={() => setActiveHash("")}
@@ -172,6 +198,17 @@ export function Navbar() {
             <MessageCircle className="h-4 w-4" />
             Chat
           </a>
+          <Link
+            href="/penghuni/login"
+            className={`flex flex-col items-center gap-0.5 text-[10px] ${
+              pathname.startsWith("/penghuni")
+                ? "font-semibold text-[#0D1E2B]"
+                : "font-medium text-slate-500"
+            }`}
+          >
+            <UserRound className="h-4 w-4" />
+            Akun
+          </Link>
         </div>
       </nav>
     </>

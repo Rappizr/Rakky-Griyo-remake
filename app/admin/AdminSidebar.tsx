@@ -19,17 +19,19 @@ interface AdminSidebarProps {
 }
 
 const MENU_ADMIN = [
-  { label: "Dashboard", href: "/admin", icon: LayoutGrid },
-  { label: "Kelola Kamar", href: "/admin/kamar", icon: BedDouble },
+  { label: "Dashboard", mobileLabel: "Beranda", href: "/admin", icon: LayoutGrid },
+  { label: "Kelola Kamar", mobileLabel: "Kamar", href: "/admin/kamar", icon: BedDouble },
   {
     label: "Pesanan & Penyewa",
+    mobileLabel: "Pesanan",
     href: "/admin/pesanan",
     icon: Users,
     badge: true,
   },
-  { label: "Keuangan", href: "/admin/keuangan", icon: Wallet },
+  { label: "Keuangan", mobileLabel: "Keuangan", href: "/admin/keuangan", icon: Wallet },
   {
     label: "Pengaturan Kost",
+    mobileLabel: "Setelan",
     href: "/admin/pengaturan",
     icon: Settings,
   },
@@ -44,7 +46,7 @@ export function AdminSidebar({
 
   return (
     <>
-      {/* Overlay Mobile */}
+      {/* Overlay Mobile (opsional jika drawer dibuka) */}
       {terbuka && (
         <div
           className="fixed inset-0 z-40 bg-black/50 lg:hidden"
@@ -52,6 +54,7 @@ export function AdminSidebar({
         />
       )}
 
+      {/* Sidebar Desktop */}
       <aside
         className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col justify-between overflow-y-auto bg-[#0D1E2B] px-4 py-5 text-white transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           terbuka ? "translate-x-0" : "-translate-x-full"
@@ -150,6 +153,37 @@ export function AdminSidebar({
           </div>
         </div>
       </aside>
+
+      {/* Bottom Navigation Bar (Otomatis Muncul di Semua Halaman Admin Mobile) */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#0D1E2B]/10 bg-[#FAF8F4]/95 px-2 py-2.5 backdrop-blur-xs lg:hidden">
+        {MENU_ADMIN.map((item) => {
+          const Icon = item.icon;
+          const aktif =
+            item.href === "/admin"
+              ? pathname === "/admin"
+              : pathname.startsWith(item.href);
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`relative flex flex-col items-center gap-1 text-[10px] transition ${
+                aktif
+                  ? "font-bold text-[#0D1E2B]"
+                  : "font-medium text-[#0D1E2B]/55"
+              }`}
+            >
+              <Icon className="h-4.5 w-4.5" />
+              <span>{item.mobileLabel}</span>
+              {item.badge && jumlahVerifikasi > 0 && (
+                <span className="absolute right-3.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#D4A373] text-[9px] font-bold text-[#0D1E2B]">
+                  {jumlahVerifikasi}
+                </span>
+              )}
+            </Link>
+          );
+        })}
+      </nav>
     </>
   );
 }

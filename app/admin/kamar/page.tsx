@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Search, Pencil, Trash2, Menu, X, Check } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, X, Check } from "lucide-react";
 import { AdminSidebar } from "@/app/admin/AdminSidebar";
 
 type StatusKamar = "Tersedia" | "Terisi";
@@ -73,7 +73,6 @@ export default function AdminKamarPage() {
     "semua"
   );
 
-  // State modal pop-up (untuk Tambah & Edit)
   const [modeForm, setModeForm] = useState<"tambah" | "edit" | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [formNama, setFormNama] = useState("");
@@ -83,10 +82,7 @@ export default function AdminKamarPage() {
   const [formFoto, setFormFoto] = useState(FOTO_DEFAULT);
   const [formFasilitas, setFormFasilitas] = useState<string[]>([]);
 
-  // Konfirmasi hapus inline
-  const [hapusKonfirmasiId, setHapusKonfirmasiId] = useState<string | null>(
-    null
-  );
+  const [kamarHapus, setKamarHapus] = useState<KamarItem | null>(null);
   const [pesanNotif, setPesanNotif] = useState("");
 
   const kamarTersaring = useMemo(() => {
@@ -179,7 +175,7 @@ export default function AdminKamarPage() {
 
   const konfirmasiHapus = (id: string) => {
     setDaftarKamar((prev) => prev.filter((item) => item.id !== id));
-    setHapusKonfirmasiId(null);
+    setKamarHapus(null);
     if (editId === id) tutupForm();
     tampilkanNotif("Kamar berhasil dihapus.");
   };
@@ -192,40 +188,43 @@ export default function AdminKamarPage() {
       />
 
       {/* KONTEN UTAMA */}
-      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <button
-              type="button"
-              onClick={() => setSidebarTerbuka(true)}
-              className="mt-1 rounded-xl border border-[#0D1E2B]/15 bg-white p-2 lg:hidden"
-              aria-label="Buka menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <div>
-              <h1 className="font-serif text-2xl font-bold tracking-tight sm:text-3xl">
-                Kelola Unit Kamar
-              </h1>
-              <p className="mt-1 text-xs text-[#0D1E2B]/65">
-                Tambah, edit, hapus, dan ubah status ketersediaan kamar secara
-                instan.
-              </p>
-            </div>
-          </div>
-
+      <main className="min-w-0 flex-1 px-4 pb-24 pt-4 sm:px-6 lg:px-8 lg:py-8">
+        {/* Header Mobile */}
+        <div className="flex items-center justify-between border-b border-[#0D1E2B]/8 pb-3 lg:hidden">
+          <h1 className="font-serif text-lg font-bold">
+            Kelola Kamar ({daftarKamar.length})
+          </h1>
           <button
             type="button"
             onClick={bukaFormTambah}
-            className="inline-flex w-fit items-center gap-2 rounded-full bg-[#0D1E2B] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#193042]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0D1E2B] px-3.5 py-2 text-[11px] font-semibold text-white"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Tambah
+          </button>
+        </div>
+
+        {/* Header Desktop */}
+        <div className="hidden items-center justify-between gap-4 lg:flex">
+          <div>
+            <h1 className="font-serif text-3xl font-bold tracking-tight">
+              Kelola Unit Kamar
+            </h1>
+            <p className="mt-1 text-xs text-[#0D1E2B]/65">
+              Tambah, edit, hapus, dan ubah status ketersediaan kamar secara
+              instan.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={bukaFormTambah}
+            className="inline-flex items-center gap-2 rounded-full bg-[#0D1E2B] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#193042]"
           >
             <Plus className="h-3.5 w-3.5" />
             Tambah Kamar Baru
           </button>
         </div>
 
-        {/* Notifikasi Inline */}
         {pesanNotif && (
           <div className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-[#D9F2E2] px-4 py-2.5 text-xs font-semibold text-[#1C6E4B]">
             <Check className="h-4 w-4" />
@@ -234,7 +233,7 @@ export default function AdminKamarPage() {
         )}
 
         {/* Search & Filter */}
-        <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+        <div className="mt-4 flex flex-col gap-2.5 sm:flex-row lg:mt-5">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#0D1E2B]/45" />
             <input
@@ -250,7 +249,7 @@ export default function AdminKamarPage() {
             onChange={(e) =>
               setFilterStatus(e.target.value as "semua" | StatusKamar)
             }
-            className="rounded-full border border-[#0D1E2B]/15 bg-white px-4 py-2.5 text-xs font-medium outline-none"
+            className="hidden rounded-full border border-[#0D1E2B]/15 bg-white px-4 py-2.5 text-xs font-medium outline-none sm:block"
           >
             <option value="semua">Semua Status</option>
             <option value="Tersedia">Tersedia</option>
@@ -258,7 +257,7 @@ export default function AdminKamarPage() {
           </select>
         </div>
 
-        {/* List Kamar (Full Width) */}
+        {/* List Kamar */}
         <div className="mt-4 space-y-3">
           {kamarTersaring.length === 0 ? (
             <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-8 text-center text-xs text-[#0D1E2B]/60">
@@ -268,103 +267,90 @@ export default function AdminKamarPage() {
             kamarTersaring.map((kamar) => (
               <div
                 key={kamar.id}
-                className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-4 shadow-xs transition hover:border-[#0D1E2B]/20 sm:flex-nowrap"
+                className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-4 shadow-xs transition hover:border-[#0D1E2B]/20"
               >
-                <div className="flex items-center gap-4">
-                  <img
-                    src={kamar.foto}
-                    alt={kamar.nama}
-                    className="h-18 w-24 shrink-0 rounded-2xl object-cover"
-                  />
-                  <div>
-                    <p className="text-[11px] font-medium text-[#9A6A2C]">
-                      {kamar.info}
-                    </p>
-                    <p className="font-serif text-base font-bold">
-                      {kamar.nama}
-                    </p>
-                    <p className="text-xs font-semibold text-[#0D1E2B]">
-                      {formatRupiah(kamar.harga)}
-                      <span className="font-normal text-[#0D1E2B]/55">
-                        /bln
-                      </span>
-                    </p>
-                    {kamar.fasilitas.length > 0 && (
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {kamar.fasilitas.map((fas) => (
-                          <span
-                            key={fas}
-                            className="rounded-full bg-[#EFECE6] px-2.5 py-0.5 text-[10px] font-medium text-[#0D1E2B]/70"
-                          >
-                            {fas}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-3.5">
+                    <img
+                      src={kamar.foto}
+                      alt={kamar.nama}
+                      className="h-18 w-20 shrink-0 rounded-2xl object-cover sm:w-24"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium text-[#9A6A2C]">
+                        {kamar.info}
+                      </p>
+                      <p className="truncate font-serif text-base font-bold">
+                        {kamar.nama}
+                      </p>
+                      <p className="text-xs font-semibold text-[#0D1E2B]">
+                        {formatRupiah(kamar.harga)}
+                        <span className="font-normal text-[#0D1E2B]/55">
+                          /bln
+                        </span>
+                      </p>
+                      {kamar.fasilitas.length > 0 && (
+                        <div className="mt-1.5 hidden flex-wrap gap-1.5 sm:flex">
+                          {kamar.fasilitas.map((fas) => (
+                            <span
+                              key={fas}
+                              className="rounded-full bg-[#EFECE6] px-2.5 py-0.5 text-[10px] font-medium text-[#0D1E2B]/70"
+                            >
+                              {fas}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex items-center gap-2">
-                  <select
-                    value={kamar.status}
-                    onChange={(e) =>
-                      setDaftarKamar((prev) =>
-                        prev.map((item) =>
-                          item.id === kamar.id
-                            ? {
-                                ...item,
-                                status: e.target.value as StatusKamar,
-                              }
-                            : item
+                  {/* Baris Aksi */}
+                  <div className="flex items-center justify-between gap-2 border-t border-[#0D1E2B]/8 pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
+                    <select
+                      value={kamar.status}
+                      onChange={(e) =>
+                        setDaftarKamar((prev) =>
+                          prev.map((item) =>
+                            item.id === kamar.id
+                              ? {
+                                  ...item,
+                                  status: e.target.value as StatusKamar,
+                                }
+                              : item
+                          )
                         )
-                      )
-                    }
-                    className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold outline-none ${
-                      kamar.status === "Tersedia"
-                        ? "border-[#2E6F4E]/40 bg-[#D9F2E2]/60 text-[#1C6E4B]"
-                        : "border-[#0D1E2B]/20 bg-[#EAE5DC] text-[#0D1E2B]/75"
-                    }`}
-                  >
-                    <option value="Tersedia">Tersedia</option>
-                    <option value="Terisi">Terisi</option>
-                  </select>
+                      }
+                      className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold outline-none ${
+                        kamar.status === "Tersedia"
+                          ? "border-[#2E6F4E]/40 bg-[#D9F2E2]/60 text-[#1C6E4B]"
+                          : "border-[#0D1E2B]/20 bg-[#EAE5DC] text-[#0D1E2B]/75"
+                      }`}
+                    >
+                      <option value="Tersedia">Tersedia</option>
+                      <option value="Terisi">Terisi</option>
+                    </select>
 
-                  <button
-                    type="button"
-                    onClick={() => bukaFormEdit(kamar)}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#ECE7DF] hover:bg-[#E0D9CE]"
-                    aria-label="Edit kamar"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-
-                  {hapusKonfirmasiId === kamar.id ? (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => konfirmasiHapus(kamar.id)}
-                        className="rounded-full bg-[#B33A3A] px-3 py-1.5 text-[10px] font-semibold text-white hover:bg-[#962f2f]"
+                        onClick={() => bukaFormEdit(kamar)}
+                        className="rounded-full bg-[#ECE7DF] px-3.5 py-1.5 text-[11px] font-semibold text-[#0D1E2B] hover:bg-[#E0D9CE] sm:flex sm:h-8 sm:w-8 sm:items-center sm:justify-center sm:p-0"
+                        aria-label="Edit kamar"
                       >
-                        Hapus
+                        <span className="sm:hidden">Edit Unit</span>
+                        <Pencil className="hidden h-3.5 w-3.5 sm:block" />
                       </button>
+
                       <button
                         type="button"
-                        onClick={() => setHapusKonfirmasiId(null)}
-                        className="rounded-full bg-[#ECE7DF] px-3 py-1.5 text-[10px] font-semibold text-[#0D1E2B]"
+                        onClick={() => setKamarHapus(kamar)}
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FBEAE8] text-[#B33A3A] hover:bg-[#F5D6D2]"
+                        aria-label="Hapus kamar"
                       >
-                        Batal
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setHapusKonfirmasiId(kamar.id)}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FBEAE8] text-[#B33A3A] hover:bg-[#F5D6D2]"
-                      aria-label="Hapus kamar"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
+                  </div>
                 </div>
               </div>
             ))
@@ -372,7 +358,7 @@ export default function AdminKamarPage() {
         </div>
       </main>
 
-      {/* MODAL POP-UP TAMBAH / EDIT */}
+      {/* MODAL TAMBAH / EDIT */}
       {modeForm && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
@@ -407,11 +393,9 @@ export default function AdminKamarPage() {
                   required
                   value={formNama}
                   onChange={(e) => setFormNama(e.target.value)}
-                  placeholder="Contoh: Kamar VIP A2"
                   className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs outline-none focus:border-[#0D1E2B] focus:bg-white"
                 />
               </div>
-
               <div>
                 <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
                   Lantai &amp; Ukuran
@@ -420,11 +404,9 @@ export default function AdminKamarPage() {
                   type="text"
                   value={formInfo}
                   onChange={(e) => setFormInfo(e.target.value)}
-                  placeholder="Lantai 1 • 3m x 4m"
                   className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs outline-none focus:border-[#0D1E2B] focus:bg-white"
                 />
               </div>
-
               <div>
                 <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
                   Harga / Bulan (Rp)
@@ -438,16 +420,13 @@ export default function AdminKamarPage() {
                   className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs outline-none focus:border-[#0D1E2B] focus:bg-white"
                 />
               </div>
-
               <div>
                 <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
                   Status Kamar
                 </label>
                 <select
                   value={formStatus}
-                  onChange={(e) =>
-                    setFormStatus(e.target.value as StatusKamar)
-                  }
+                  onChange={(e) => setFormStatus(e.target.value as StatusKamar)}
                   className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs font-medium outline-none focus:border-[#0D1E2B] focus:bg-white"
                 >
                   <option value="Tersedia">Tersedia</option>
@@ -464,7 +443,6 @@ export default function AdminKamarPage() {
                 type="text"
                 value={formFoto}
                 onChange={(e) => setFormFoto(e.target.value)}
-                placeholder="https://..."
                 className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs outline-none focus:border-[#0D1E2B] focus:bg-white"
               />
             </div>
@@ -498,18 +476,59 @@ export default function AdminKamarPage() {
               <button
                 type="button"
                 onClick={tutupForm}
-                className="rounded-full bg-[#ECE7DF] px-5 py-2.5 text-xs font-semibold text-[#0D1E2B] transition hover:bg-[#DDD5C8]"
+                className="rounded-full bg-[#ECE7DF] px-5 py-2.5 text-xs font-semibold text-[#0D1E2B]"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-[#0D1E2B] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#193042]"
+                className="rounded-full bg-[#0D1E2B] px-5 py-2.5 text-xs font-semibold text-white"
               >
                 {modeForm === "tambah" ? "Simpan Kamar" : "Simpan Perubahan"}
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* MODAL KONFIRMASI HAPUS */}
+      {kamarHapus && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={() => setKamarHapus(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl border border-[#0D1E2B]/12 bg-[#FAF8F4] p-6 text-center shadow-2xl"
+          >
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#FBEAE8] text-[#B33A3A]">
+              <Trash2 className="h-5 w-5" />
+            </div>
+            <h3 className="mt-4 font-serif text-lg font-bold">Hapus Kamar?</h3>
+            <p className="mt-1.5 text-xs text-[#0D1E2B]/65">
+              Yakin ingin menghapus{" "}
+              <span className="font-semibold text-[#0D1E2B]">
+                {kamarHapus.nama}
+              </span>
+              ? Tindakan ini tidak bisa dibatalkan.
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setKamarHapus(null)}
+                className="rounded-full bg-[#ECE7DF] py-2.5 text-xs font-semibold text-[#0D1E2B]"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => konfirmasiHapus(kamarHapus.id)}
+                className="rounded-full bg-[#B33A3A] py-2.5 text-xs font-semibold text-white"
+              >
+                Ya, Hapus
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
