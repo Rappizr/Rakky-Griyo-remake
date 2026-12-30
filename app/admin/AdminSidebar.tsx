@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutGrid,
   BedDouble,
@@ -9,8 +10,10 @@ import {
   Wallet,
   Settings,
   ExternalLink,
+  LogOut,
   X,
 } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 interface AdminSidebarProps {
   terbuka: boolean;
@@ -43,6 +46,52 @@ export function AdminSidebar({
   jumlahVerifikasi = 2,
 }: AdminSidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [terautentikasi, setTerautentikasi] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let aktif = true;
+
+    const cekSesi = async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!aktif) return;
+
+      if (!data.session) {
+        setTerautentikasi(false);
+        router.replace("/admin/login");
+      } else {
+        setTerautentikasi(true);
+      }
+    };
+
+    cekSesi();
+
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (!session) {
+          setTerautentikasi(false);
+          router.replace("/admin/login");
+        } else {
+          setTerautentikasi(true);
+        }
+      }
+    );
+
+    return () => {
+      aktif = false;
+      listener.subscription.unsubscribe();
+    };
+  }, [router]);
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    router.replace("/admin/login");
+  };
+
+  // Jangan tampilkan sidebar saat sesi belum terkonfirmasi
+  if (terautentikasi === false) {
+    return null;
+  }
 
   return (
     <>
@@ -132,8 +181,8 @@ export function AdminSidebar({
           </nav>
         </div>
 
-        {/* Bawah: Link Website Publik & Profil */}
-        <div className="mt-6 space-y-4">
+        {/* Bawah: Link Website Publik, Logout & Profil */}
+        <div className="mt-6 space-y-3">
           <Link
             href="/"
             className="flex items-center justify-between rounded-full border border-white/20 px-4 py-2.5 text-xs font-medium text-slate-200 transition hover:bg-white/10"
@@ -141,6 +190,15 @@ export function AdminSidebar({
             <span>Buka Website Publik</span>
             <ExternalLink className="h-3.5 w-3.5 text-[#D4A373]" />
           </Link>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center justify-between rounded-full border border-red-400/30 px-4 py-2.5 text-xs font-medium text-red-200 transition hover:bg-red-500/15"
+          >
+            <span>Keluar</span>
+            <LogOut className="h-3.5 w-3.5" />
+          </button>
 
           <div className="flex items-center gap-3 border-t border-white/10 px-2 pt-4">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#D4A373] text-xs font-bold text-[#0D1E2B]">

@@ -1,88 +1,127 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Building2,
-  DoorOpen,
-  Plus,
-  UserPlus,
-  ReceiptText,
-  ArrowUpRight,
-} from "lucide-react";
+import { Plus, UserPlus, ArrowUpRight, Check } from "lucide-react";
 import { AdminSidebar } from "@/app/admin/AdminSidebar";
+import { supabase } from "@/lib/supabase";
+import {
+  FilterTab,
+  Pesanan,
+  StatistikDashboard,
+  StatusPesanan,
+} from "@/components/admin/dashboard/types";
+import { DashboardStats } from "@/components/admin/dashboard/DashboardStats";
+import { DashboardChart } from "@/components/admin/dashboard/DashboardChart";
+import { DashboardPesananTable } from "@/components/admin/dashboard/DashboardPesananTable";
 
-type StatusPesanan = "Perlu Verifikasi" | "Aktif" | "Ditolak";
-type FilterTab = "semua" | "verifikasi" | "aktif";
-
-interface Pesanan {
-  id: string;
-  penghuni: string;
-  telepon: string;
-  kamar: string;
-  periode: string;
-  periodeSingkat: string;
-  nominal: number;
-  bukti: boolean;
-  status: StatusPesanan;
-}
-
-const DATA_AWAL_PESANAN: Pesanan[] = [
-  {
-    id: "1",
-    penghuni: "Nadia Kusuma",
-    telepon: "0813-9876-5432",
-    kamar: "VIP Suite A1",
-    periode: "01 Des 2026 – 01 Jan 2027",
-    periodeSingkat: "01 Des – 01 Jan",
-    nominal: 2900000,
-    bukti: true,
-    status: "Perlu Verifikasi",
-  },
-  {
-    id: "2",
-    penghuni: "Bagas Setiawan",
-    telepon: "0812-2233-4455",
-    kamar: "Deluxe B3",
-    periode: "05 Des 2026 – 05 Mar 2027",
-    periodeSingkat: "05 Des – 05 Mar",
-    nominal: 5772500,
-    bukti: true,
-    status: "Perlu Verifikasi",
-  },
-  {
-    id: "3",
-    penghuni: "Siti Rahma",
-    telepon: "0856-7788-9900",
-    kamar: "Standar C2",
-    periode: "10 Nov 2026 – 10 Mar 2027",
-    periodeSingkat: "10 Nov – 10 Mar",
-    nominal: 1450000,
-    bukti: false,
-    status: "Aktif",
-  },
-];
-
-function formatRupiah(nominal: number) {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(nominal);
-}
+const STATS_KOSONG: StatistikDashboard = {
+  totalKamar: 0,
+  kamarTerisi: 0,
+  kamarKosong: 0,
+  pendapatanBulanIni: 0,
+};
 
 export default function AdminDashboardPage() {
   const [sidebarTerbuka, setSidebarTerbuka] = useState(false);
-  const [daftarPesanan, setDaftarPesanan] =
-    useState<Pesanan[]>(DATA_AWAL_PESANAN);
+  const [stats, setStats] = useState<StatistikDashboard>(STATS_KOSONG);
+  const [daftarPesanan, setDaftarPesanan] = useState<Pesanan[]>([]);
   const [filterTab, setFilterTab] = useState<FilterTab>("semua");
+  const [loading, setLoading] = useState(true);
+  const [pesanNotif, setPesanNotif] = useState("");
+  const [pesanError, setPesanError] = useState("");
+
+  const tampilkanNotif = (teks: string) => {
+    setPesanError("");
+    setPesanNotif(teks);
+    setTimeout(() => setPesanNotif(""), 2500);
+  };
+
+  const tampilkanError = (teks: string) => {
+    setPesanNotif("");
+    setPesanError(teks);
+    setTimeout(() => setPesanError(""), 3500);
+  };
+
+  useEffect(() => {
+    const fetchDashboard = async () => {
+      setLoading(true);
+      try {
+        const [
+          { data: dataKamar, error: errKamar },
+          { data: dataPesanan, error: errPesanan },
+          { data: dataKeuangan, error: errKeuangan },
+        ] = await Promise.all([
+          supabase.from("kamar").select("id, status"),
+          supabase
+            .from("pesanan")
+            .select("id, penghuni, telepon, nama_kamar, periode, nominal, status")
+            .order("id", { ascending: false }),
+          supabase
+            .from("transaksi_keuangan")
+            .select("nominal, jenis")
+            .eq("jenis", "Pemasukan"),
+        ]);
+
+        if (errKamar || errPesanan || errKeuangan) {
+          tampilkanError("Sebagian data gagal dimuat dari database.");
+        }
+
+        const totalKamar = dataKamar?.length ?? 0;
+        const kamarTerisi =
+          dataKamar?.filter((k) => k.status === "Terisi").length ?? 0;
+        const kamarKosong = Math.max(0, totalKamar - kamarTerisi);
+
+        const pendapatanBulanIni =
+          dataKeuangan?.reduce(
+            (acc, t) => acc + (Number(t.nominal) || 0),
+            0
+          ) ?? 0;
+
+        setStats({
+          totalKamar,
+          kamarTerisi,
+          kamarKosong,
+          pendapatanBulanIni,
+        });
+
+        if (dataPesanan) {
+          setDaftarPesanan(
+            dataPesanan.map((row) => {
+              const periodeStr = String(row.periode || "-");
+              const statusValid: StatusPesanan =
+                row.status === "Aktif"
+                  ? "Aktif"
+                  : row.status === "Ditolak"
+                    ? "Ditolak"
+                    : "Perlu Verifikasi";
+
+              return {
+                id: String(row.id),
+                penghuni: String(row.penghuni || "-"),
+                telepon: String(row.telepon || "-"),
+                kamar: String(row.nama_kamar || "-"),
+                periode: periodeStr,
+                periodeSingkat: periodeStr,
+                nominal: Number(row.nominal) || 0,
+                bukti: statusValid === "Perlu Verifikasi",
+                status: statusValid,
+              };
+            })
+          );
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboard();
+  }, []);
 
   const pesananVerifikasi = useMemo(
     () => daftarPesanan.filter((p) => p.status === "Perlu Verifikasi"),
     [daftarPesanan]
   );
-
-  const jumlahVerifikasi = pesananVerifikasi.length;
 
   const pesananTersaring = useMemo(() => {
     if (filterTab === "verifikasi") {
@@ -94,11 +133,26 @@ export default function AdminDashboardPage() {
     return daftarPesanan;
   }, [daftarPesanan, filterTab]);
 
-  const ubahStatus = (id: string, statusBaru: StatusPesanan) => {
+  const ubahStatus = async (id: string, statusBaru: StatusPesanan) => {
+    const { error } = await supabase
+      .from("pesanan")
+      .update({ status: statusBaru })
+      .eq("id", id);
+
+    if (error) {
+      tampilkanError("Gagal memperbarui status pesanan di database.");
+      return;
+    }
+
     setDaftarPesanan((prev) =>
       prev.map((item) =>
         item.id === id ? { ...item, status: statusBaru } : item
       )
+    );
+    tampilkanNotif(
+      statusBaru === "Aktif"
+        ? "Pesanan berhasil diterima & diaktifkan."
+        : "Pesanan telah ditolak."
     );
   };
 
@@ -107,7 +161,7 @@ export default function AdminDashboardPage() {
       <AdminSidebar
         terbuka={sidebarTerbuka}
         onTutup={() => setSidebarTerbuka(false)}
-        jumlahVerifikasi={jumlahVerifikasi}
+        jumlahVerifikasi={pesananVerifikasi.length}
       />
 
       {/* ==================== TAMPILAN MOBILE (< lg) ==================== */}
@@ -136,86 +190,36 @@ export default function AdminDashboardPage() {
         </header>
 
         <div className="flex-1 px-4 pt-4">
-          <section className="grid grid-cols-2 gap-3">
-            <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-4 shadow-xs">
-              <p className="text-[11px] text-[#0D1E2B]/65">Total Kamar</p>
-              <p className="mt-1 font-serif text-2xl font-bold">16</p>
+          {pesanNotif && (
+            <div className="mb-3 inline-flex items-center gap-2 rounded-2xl bg-[#D9F2E2] px-4 py-2.5 text-xs font-semibold text-[#1C6E4B]">
+              <Check className="h-4 w-4" />
+              {pesanNotif}
             </div>
+          )}
 
-            <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-4 shadow-xs">
-              <p className="text-[11px] text-[#0D1E2B]/65">Hunian</p>
-              <p className="mt-1 font-serif text-2xl font-bold text-[#2E6F4E]">
-                87.5%
-              </p>
+          {pesanError && (
+            <div className="mb-3 rounded-2xl bg-[#FBEAE8] px-4 py-2.5 text-xs font-semibold text-[#B33A3A]">
+              {pesanError}
             </div>
+          )}
 
-            <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-4 shadow-xs">
-              <p className="text-[11px] text-[#0D1E2B]/65">Kamar Kosong</p>
-              <p className="mt-1 font-serif text-2xl font-bold">2 Unit</p>
+          {loading ? (
+            <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-8 text-center text-xs text-[#0D1E2B]/60">
+              Memuat ringkasan dashboard...
             </div>
-
-            <div className="rounded-3xl bg-[#0D1E2B] p-4 text-white shadow-sm">
-              <p className="text-[11px] text-[#D4A373]">Pendapatan (+12%)</p>
-              <p className="mt-1 font-serif text-xl font-bold">Rp 22,5 Jt</p>
-            </div>
-          </section>
-
-          <section className="mt-6">
-            <div className="flex items-center justify-between">
-              <h2 className="font-serif text-lg font-bold">
-                Perlu Verifikasi ({jumlahVerifikasi})
-              </h2>
-              <span className="text-xs font-medium text-[#9A6A2C]">
-                {jumlahVerifikasi > 0 ? "Menunggu" : "Selesai"}
-              </span>
-            </div>
-
-            <div className="mt-3 space-y-3">
-              {pesananVerifikasi.length === 0 ? (
-                <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-6 text-center text-xs text-[#0D1E2B]/60">
-                  Semua pesanan sudah diverifikasi.
-                </div>
-              ) : (
-                pesananVerifikasi.map((item) => (
-                  <div
-                    key={item.id}
-                    className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-4 shadow-xs"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-bold text-[#0D1E2B]">
-                          {item.penghuni}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-[#0D1E2B]/60">
-                          {item.kamar} • {item.periodeSingkat}
-                        </p>
-                      </div>
-                      <p className="text-sm font-bold text-[#0D1E2B]">
-                        {formatRupiah(item.nominal)}
-                      </p>
-                    </div>
-
-                    <div className="mt-3.5 grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => ubahStatus(item.id, "Aktif")}
-                        className="rounded-full bg-[#3A6B4C] py-2 text-xs font-semibold text-white"
-                      >
-                        Terima
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => ubahStatus(item.id, "Ditolak")}
-                        className="rounded-full bg-[#FBEAE8] py-2 text-xs font-semibold text-[#B33A3A]"
-                      >
-                        Tolak
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
+          ) : (
+            <>
+              <DashboardStats stats={stats} variant="mobile" />
+              <DashboardPesananTable
+                daftarPesanan={daftarPesanan}
+                pesananVerifikasi={pesananVerifikasi}
+                pesananTersaring={pesananTersaring}
+                filterTab={filterTab}
+                onFilterChange={setFilterTab}
+                onUbahStatus={ubahStatus}
+              />
+            </>
+          )}
         </div>
       </div>
 
@@ -249,271 +253,37 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        <section className="mt-6 grid grid-cols-4 gap-4">
-          <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-5 shadow-xs">
-            <div className="flex items-center justify-between text-xs text-[#0D1E2B]/60">
-              <span>Total Kamar</span>
-              <Building2 className="h-4.5 w-4.5 text-[#0D1E2B]" />
-            </div>
-            <p className="mt-3 font-serif text-3xl font-bold">16</p>
-            <p className="mt-2 text-[11px] text-[#0D1E2B]/55">
-              8 Lantai 1 • 8 Lantai 2
-            </p>
+        {pesanNotif && (
+          <div className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-[#D9F2E2] px-4 py-2.5 text-xs font-semibold text-[#1C6E4B]">
+            <Check className="h-4 w-4" />
+            {pesanNotif}
           </div>
+        )}
 
-          <div className="flex items-center justify-between rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-5 shadow-xs">
-            <div>
-              <p className="text-xs text-[#0D1E2B]/60">Tingkat Hunian</p>
-              <p className="mt-3 font-serif text-3xl font-bold">87.5%</p>
-              <p className="mt-2 text-[11px] font-medium text-[#2E6F4E]">
-                14 dari 16 terisi
-              </p>
-            </div>
-            <svg className="h-16 w-16 -rotate-90" viewBox="0 0 64 64">
-              <circle cx="32" cy="32" r="26" fill="none" stroke="#EAE5DC" strokeWidth="6" />
-              <circle
-                cx="32"
-                cy="32"
-                r="26"
-                fill="none"
-                stroke="#2E6F4E"
-                strokeWidth="6"
-                strokeLinecap="round"
-                strokeDasharray={`${2 * Math.PI * 26 * 0.875} ${2 * Math.PI * 26}`}
-              />
-            </svg>
+        {pesanError && (
+          <div className="mt-4 rounded-2xl bg-[#FBEAE8] px-4 py-2.5 text-xs font-semibold text-[#B33A3A]">
+            {pesanError}
           </div>
+        )}
 
-          <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-5 shadow-xs">
-            <div className="flex items-center justify-between text-xs text-[#0D1E2B]/60">
-              <span>Kamar Kosong</span>
-              <DoorOpen className="h-4.5 w-4.5 text-[#2E6F4E]" />
-            </div>
-            <p className="mt-3 font-serif text-3xl font-bold">2</p>
-            <div className="mt-2 flex items-center justify-between">
-              <span className="text-[11px] text-[#0D1E2B]/55">
-                VIP A1 &amp; Deluxe B3
-              </span>
-              <Link
-                href="/admin/kamar"
-                className="rounded-full bg-[#EAE5DC] px-3 py-1 text-[10px] font-semibold text-[#0D1E2B] hover:bg-[#DDD5C8]"
-              >
-                Kelola
-              </Link>
-            </div>
+        {loading ? (
+          <div className="mt-6 rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-10 text-center text-xs text-[#0D1E2B]/60">
+            Memuat ringkasan operasional...
           </div>
-
-          <div className="rounded-3xl bg-[#0D1E2B] p-5 text-white shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-[#D4A373]">Pendapatan Bulan Ini</span>
-              <span className="rounded-full bg-[#2E6F4E]/40 px-2.5 py-0.5 text-[10px] font-semibold text-[#7CE0A8]">
-                +12%
-              </span>
-            </div>
-            <p className="mt-3 font-serif text-[26px] font-bold">Rp 22.500.000</p>
-            <p className="mt-2 text-[11px] text-slate-300">
-              Target bulanan tercapai 96%
-            </p>
-          </div>
-        </section>
-
-        <section className="mt-6 rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-6 shadow-xs">
-          <div className="flex items-end justify-between">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-[#9A6A2C]">
-                Analitik Properti
-              </p>
-              <h2 className="mt-1 font-serif text-xl font-bold">
-                Tren Pendapatan &amp; Okupansi (6 Bulan)
-              </h2>
-            </div>
-            <div className="flex items-center gap-4 text-[11px] font-medium text-[#0D1E2B]/70">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#D4A373]" />
-                Pendapatan (Jt)
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#2E6F4E]" />
-                Okupansi (%)
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-5 w-full overflow-x-auto">
-            <svg viewBox="0 0 800 200" className="h-48 w-full min-w-135" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="gradPendapatan" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#D4A373" stopOpacity="0.35" />
-                  <stop offset="100%" stopColor="#D4A373" stopOpacity="0.02" />
-                </linearGradient>
-              </defs>
-              {[40, 85, 130, 175].map((y) => (
-                <line
-                  key={y}
-                  x1="0"
-                  y1={y}
-                  x2="800"
-                  y2={y}
-                  stroke="#0D1E2B"
-                  strokeOpacity="0.08"
-                  strokeDasharray="4 4"
-                />
-              ))}
-              <path
-                d="M 0 135 C 120 120, 200 95, 320 98 C 440 100, 560 60, 680 42 C 740 33, 770 28, 800 24 L 800 185 L 0 185 Z"
-                fill="url(#gradPendapatan)"
-              />
-              <path
-                d="M 0 135 C 120 120, 200 95, 320 98 C 440 100, 560 60, 680 42 C 740 33, 770 28, 800 24"
-                fill="none"
-                stroke="#D4A373"
-                strokeWidth="3"
-              />
-              <path
-                d="M 0 152 C 160 142, 300 120, 480 96 C 620 78, 720 68, 800 62"
-                fill="none"
-                stroke="#2E6F4E"
-                strokeWidth="2.5"
-                strokeDasharray="6 5"
-              />
-            </svg>
-            <div className="mt-2 grid min-w-135 grid-cols-6 text-center text-[11px] text-[#0D1E2B]/60">
-              <span>Jul</span>
-              <span>Agu</span>
-              <span>Sep</span>
-              <span>Okt</span>
-              <span>Nov</span>
-              <span className="font-bold text-[#0D1E2B]">Des</span>
-            </div>
-          </div>
-        </section>
-
-        <section className="mt-6 rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-6 shadow-xs">
-          <div className="flex items-center justify-between">
-            <h2 className="font-serif text-xl font-bold">
-              Daftar Pesanan &amp; Penghuni
-            </h2>
-            <div className="flex w-fit items-center gap-1 rounded-full bg-[#EFECE6] p-1 text-[11px] font-semibold">
-              <button
-                type="button"
-                onClick={() => setFilterTab("semua")}
-                className={`rounded-full px-3.5 py-1.5 transition ${
-                  filterTab === "semua"
-                    ? "bg-[#0D1E2B] text-white"
-                    : "text-[#0D1E2B]/65 hover:text-[#0D1E2B]"
-                }`}
-              >
-                Semua
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterTab("verifikasi")}
-                className={`rounded-full px-3.5 py-1.5 transition ${
-                  filterTab === "verifikasi"
-                    ? "bg-[#0D1E2B] text-white"
-                    : "text-[#0D1E2B]/65 hover:text-[#0D1E2B]"
-                }`}
-              >
-                Perlu Verifikasi ({jumlahVerifikasi})
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterTab("aktif")}
-                className={`rounded-full px-3.5 py-1.5 transition ${
-                  filterTab === "aktif"
-                    ? "bg-[#0D1E2B] text-white"
-                    : "text-[#0D1E2B]/65 hover:text-[#0D1E2B]"
-                }`}
-              >
-                Aktif
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-5 overflow-x-auto">
-            <table className="w-full min-w-170 text-left text-xs">
-              <thead>
-                <tr className="bg-[#ECE7DF] text-[11px] font-semibold text-[#0D1E2B]/65">
-                  <th className="rounded-l-xl px-4 py-3">Penghuni</th>
-                  <th className="px-4 py-3">Kamar</th>
-                  <th className="px-4 py-3">Periode Sewa</th>
-                  <th className="px-4 py-3">Nominal</th>
-                  <th className="px-4 py-3">Bukti</th>
-                  <th className="rounded-r-xl px-4 py-3">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#0D1E2B]/8">
-                {pesananTersaring.map((item) => (
-                  <tr key={item.id} className="hover:bg-white/60">
-                    <td className="px-4 py-3.5">
-                      <p className="font-semibold text-[#0D1E2B]">
-                        {item.penghuni}
-                      </p>
-                      <p className="text-[11px] text-[#0D1E2B]/55">
-                        {item.telepon}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3.5 font-medium text-[#0D1E2B]">
-                      {item.kamar}
-                    </td>
-                    <td className="px-4 py-3.5 text-[#0D1E2B]/70">
-                      {item.periode}
-                    </td>
-                    <td className="px-4 py-3.5 font-bold text-[#0D1E2B]">
-                      {formatRupiah(item.nominal)}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      {item.bukti && item.status === "Perlu Verifikasi" ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            alert(`Membuka struk pembayaran ${item.penghuni}`)
-                          }
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#ECE7DF] px-3 py-1.5 text-[11px] font-semibold text-[#0D1E2B] hover:bg-[#E0D9CE]"
-                        >
-                          <ReceiptText className="h-3.5 w-3.5" />
-                          Lihat Struk
-                        </button>
-                      ) : (
-                        <span className="font-semibold text-[#2E6F4E]">
-                          Terverifikasi
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      {item.status === "Perlu Verifikasi" ? (
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => ubahStatus(item.id, "Aktif")}
-                            className="rounded-full bg-[#2E6F4E] px-3.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#24583D]"
-                          >
-                            Terima
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => ubahStatus(item.id, "Ditolak")}
-                            className="rounded-full bg-[#FBEAE8] px-3.5 py-1.5 text-[11px] font-semibold text-[#B33A3A] hover:bg-[#F5D6D2]"
-                          >
-                            Tolak
-                          </button>
-                        </div>
-                      ) : item.status === "Aktif" ? (
-                        <span className="inline-block rounded-full bg-[#D9F2E2] px-3.5 py-1 text-[11px] font-semibold text-[#1C6E4B]">
-                          Aktif
-                        </span>
-                      ) : (
-                        <span className="inline-block rounded-full bg-[#FBEAE8] px-3.5 py-1 text-[11px] font-semibold text-[#B33A3A]">
-                          Ditolak
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        ) : (
+          <>
+            <DashboardStats stats={stats} variant="desktop" />
+            <DashboardChart />
+            <DashboardPesananTable
+              daftarPesanan={daftarPesanan}
+              pesananVerifikasi={pesananVerifikasi}
+              pesananTersaring={pesananTersaring}
+              filterTab={filterTab}
+              onFilterChange={setFilterTab}
+              onUbahStatus={ubahStatus}
+            />
+          </>
+        )}
       </main>
     </div>
   );

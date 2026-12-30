@@ -1,89 +1,73 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Plus, Search, Pencil, Trash2, X, Check } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Search, Pencil, Trash2, Check } from "lucide-react";
 import { AdminSidebar } from "@/app/admin/AdminSidebar";
-
-type StatusKamar = "Tersedia" | "Terisi";
-
-interface KamarItem {
-  id: string;
-  nama: string;
-  info: string;
-  harga: number;
-  status: StatusKamar;
-  foto: string;
-  fasilitas: string[];
-}
-
-const DATA_AWAL_KAMAR: KamarItem[] = [
-  {
-    id: "1",
-    nama: "Kamar VIP Suite A1",
-    info: "Lantai 2 • 4m x 5m",
-    harga: 2400000,
-    status: "Tersedia",
-    foto: "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=400&q=80",
-    fasilitas: ["AC Inverter", "WiFi 100Mbps", "KM Dalam", "Water Heater"],
-  },
-  {
-    id: "2",
-    nama: "Kamar Deluxe B3",
-    info: "Lantai 1 • 3.5m x 4m",
-    harga: 1850000,
-    status: "Tersedia",
-    foto: "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=400&q=80",
-    fasilitas: ["AC Inverter", "WiFi 100Mbps", "KM Dalam"],
-  },
-  {
-    id: "3",
-    nama: "Kamar Standar C2",
-    info: "Lantai 1 • 3m x 3.5m",
-    harga: 1450000,
-    status: "Terisi",
-    foto: "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=400&q=80",
-    fasilitas: ["WiFi 100Mbps", "KM Dalam"],
-  },
-];
-
-const SEMUA_FASILITAS = [
-  "AC Inverter",
-  "WiFi 100Mbps",
-  "KM Dalam",
-  "Water Heater",
-  "Balkon",
-];
-
-const FOTO_DEFAULT =
-  "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=400&q=80";
-
-function formatRupiah(nominal: number) {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(nominal);
-}
+import { supabase } from "@/lib/supabase";
+import {
+  KamarItem,
+  StatusKamar,
+  formatRupiah,
+} from "@/components/admin/kamar/types";
+import { ModalFormKamar } from "@/components/admin/kamar/ModalFormKamar";
+import { ModalHapusKamar } from "@/components/admin/kamar/ModalHapusKamar";
 
 export default function AdminKamarPage() {
   const [sidebarTerbuka, setSidebarTerbuka] = useState(false);
-  const [daftarKamar, setDaftarKamar] = useState<KamarItem[]>(DATA_AWAL_KAMAR);
+  const [daftarKamar, setDaftarKamar] = useState<KamarItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [cari, setCari] = useState("");
   const [filterStatus, setFilterStatus] = useState<"semua" | StatusKamar>(
     "semua"
   );
 
   const [modeForm, setModeForm] = useState<"tambah" | "edit" | null>(null);
-  const [editId, setEditId] = useState<string | null>(null);
-  const [formNama, setFormNama] = useState("");
-  const [formInfo, setFormInfo] = useState("");
-  const [formHarga, setFormHarga] = useState("");
-  const [formStatus, setFormStatus] = useState<StatusKamar>("Tersedia");
-  const [formFoto, setFormFoto] = useState(FOTO_DEFAULT);
-  const [formFasilitas, setFormFasilitas] = useState<string[]>([]);
-
+  const [kamarEdit, setKamarEdit] = useState<KamarItem | null>(null);
   const [kamarHapus, setKamarHapus] = useState<KamarItem | null>(null);
   const [pesanNotif, setPesanNotif] = useState("");
+  const [pesanError, setPesanError] = useState("");
+
+  const tampilkanNotif = (teks: string) => {
+    setPesanError("");
+    setPesanNotif(teks);
+    setTimeout(() => setPesanNotif(""), 2500);
+  };
+
+  const tampilkanError = (teks: string) => {
+    setPesanNotif("");
+    setPesanError(teks);
+    setTimeout(() => setPesanError(""), 3500);
+  };
+
+  // Ambil data kamar dari Supabase saat halaman dibuka
+  useEffect(() => {
+    const fetchKamar = async () => {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from("kamar")
+        .select("id, nama, info, harga, status, foto, fasilitas")
+        .order("nama", { ascending: true });
+
+      if (error) {
+        tampilkanError("Gagal memuat data kamar dari database.");
+      } else if (data) {
+        setDaftarKamar(
+          data.map((row) => ({
+            id: String(row.id),
+            nama: String(row.nama || ""),
+            info: String(row.info || ""),
+            harga: Number(row.harga) || 0,
+            status: row.status === "Terisi" ? "Terisi" : "Tersedia",
+            foto: String(row.foto || ""),
+            fasilitas: Array.isArray(row.fasilitas) ? row.fasilitas : [],
+          }))
+        );
+      }
+      setLoading(false);
+    };
+
+    fetchKamar();
+  }, []);
 
   const kamarTersaring = useMemo(() => {
     return daftarKamar.filter((k) => {
@@ -97,86 +81,112 @@ export default function AdminKamarPage() {
     });
   }, [daftarKamar, filterStatus, cari]);
 
-  const tampilkanNotif = (teks: string) => {
-    setPesanNotif(teks);
-    setTimeout(() => setPesanNotif(""), 2500);
-  };
-
   const bukaFormTambah = () => {
+    setKamarEdit(null);
     setModeForm("tambah");
-    setEditId(null);
-    setFormNama("");
-    setFormInfo("Lantai 1 • 3m x 4m");
-    setFormHarga("1500000");
-    setFormStatus("Tersedia");
-    setFormFoto(FOTO_DEFAULT);
-    setFormFasilitas(["WiFi 100Mbps", "KM Dalam"]);
   };
 
   const bukaFormEdit = (kamar: KamarItem) => {
+    setKamarEdit(kamar);
     setModeForm("edit");
-    setEditId(kamar.id);
-    setFormNama(kamar.nama);
-    setFormInfo(kamar.info);
-    setFormHarga(String(kamar.harga));
-    setFormStatus(kamar.status);
-    setFormFoto(kamar.foto);
-    setFormFasilitas(kamar.fasilitas);
   };
 
   const tutupForm = () => {
     setModeForm(null);
-    setEditId(null);
+    setKamarEdit(null);
   };
 
-  const toggleFasilitasForm = (fas: string) => {
-    setFormFasilitas((prev) =>
-      prev.includes(fas) ? prev.filter((f) => f !== fas) : [...prev, fas]
-    );
-  };
+  const handleSimpanKamar = async (
+    data: Omit<KamarItem, "id">,
+    editId?: string
+  ) => {
+    if (editId) {
+      const { error } = await supabase
+        .from("kamar")
+        .update({
+          nama: data.nama,
+          info: data.info,
+          harga: data.harga,
+          status: data.status,
+          foto: data.foto,
+          fasilitas: data.fasilitas,
+        })
+        .eq("id", editId);
 
-  const handleSubmitForm = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formNama.trim()) return;
+      if (error) {
+        tampilkanError("Gagal memperbarui kamar di database.");
+        return;
+      }
 
-    if (modeForm === "tambah") {
+      setDaftarKamar((prev) =>
+        prev.map((k) => (k.id === editId ? { id: editId, ...data } : k))
+      );
+      tampilkanNotif("Perubahan kamar berhasil disimpan.");
+    } else {
+      const { data: inserted, error } = await supabase
+        .from("kamar")
+        .insert({
+          nama: data.nama,
+          info: data.info,
+          harga: data.harga,
+          status: data.status,
+          foto: data.foto,
+          fasilitas: data.fasilitas,
+        })
+        .select("id, nama, info, harga, status, foto, fasilitas")
+        .single();
+
+      if (error || !inserted) {
+        tampilkanError("Gagal menambahkan kamar ke database.");
+        return;
+      }
+
       const kamarBaru: KamarItem = {
-        id: String(Date.now()),
-        nama: formNama.trim(),
-        info: formInfo.trim() || "Lantai 1 • 3m x 4m",
-        harga: Number(formHarga) || 0,
-        status: formStatus,
-        foto: formFoto.trim() || FOTO_DEFAULT,
-        fasilitas: formFasilitas,
+        id: String(inserted.id),
+        nama: String(inserted.nama || ""),
+        info: String(inserted.info || ""),
+        harga: Number(inserted.harga) || 0,
+        status: inserted.status === "Terisi" ? "Terisi" : "Tersedia",
+        foto: String(inserted.foto || ""),
+        fasilitas: Array.isArray(inserted.fasilitas) ? inserted.fasilitas : [],
       };
       setDaftarKamar((prev) => [kamarBaru, ...prev]);
       tampilkanNotif("Kamar baru berhasil ditambahkan.");
-    } else if (modeForm === "edit" && editId) {
-      setDaftarKamar((prev) =>
-        prev.map((k) =>
-          k.id === editId
-            ? {
-                ...k,
-                nama: formNama.trim(),
-                info: formInfo.trim() || k.info,
-                harga: Number(formHarga) || 0,
-                status: formStatus,
-                foto: formFoto.trim() || FOTO_DEFAULT,
-                fasilitas: formFasilitas,
-              }
-            : k
-        )
-      );
-      tampilkanNotif("Perubahan kamar berhasil disimpan.");
     }
 
     tutupForm();
   };
 
-  const konfirmasiHapus = (id: string) => {
+  const handleUbahStatus = async (id: string, statusBaru: StatusKamar) => {
+    const { error } = await supabase
+      .from("kamar")
+      .update({ status: statusBaru })
+      .eq("id", id);
+
+    if (error) {
+      tampilkanError("Gagal mengubah status kamar.");
+      return;
+    }
+
+    setDaftarKamar((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, status: statusBaru } : item
+      )
+    );
+    tampilkanNotif("Status kamar diperbarui.");
+  };
+
+  const konfirmasiHapus = async (id: string) => {
+    const { error } = await supabase.from("kamar").delete().eq("id", id);
+
+    if (error) {
+      tampilkanError("Gagal menghapus kamar dari database.");
+      return;
+    }
+
     setDaftarKamar((prev) => prev.filter((item) => item.id !== id));
     setKamarHapus(null);
-    if (editId === id) tutupForm();
+    if (kamarEdit?.id === id) tutupForm();
     tampilkanNotif("Kamar berhasil dihapus.");
   };
 
@@ -232,6 +242,12 @@ export default function AdminKamarPage() {
           </div>
         )}
 
+        {pesanError && (
+          <div className="mt-4 rounded-2xl bg-[#FBEAE8] px-4 py-2.5 text-xs font-semibold text-[#B33A3A]">
+            {pesanError}
+          </div>
+        )}
+
         {/* Search & Filter */}
         <div className="mt-4 flex flex-col gap-2.5 sm:flex-row lg:mt-5">
           <div className="relative flex-1">
@@ -259,9 +275,15 @@ export default function AdminKamarPage() {
 
         {/* List Kamar */}
         <div className="mt-4 space-y-3">
-          {kamarTersaring.length === 0 ? (
+          {loading ? (
             <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-8 text-center text-xs text-[#0D1E2B]/60">
-              Tidak ada kamar yang cocok dengan pencarian.
+              Memuat data kamar...
+            </div>
+          ) : kamarTersaring.length === 0 ? (
+            <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-8 text-center text-xs text-[#0D1E2B]/60">
+              {daftarKamar.length === 0
+                ? "Belum ada data kamar. Klik Tambah untuk membuat unit kamar baru."
+                : "Tidak ada kamar yang cocok dengan pencarian."}
             </div>
           ) : (
             kamarTersaring.map((kamar) => (
@@ -271,11 +293,17 @@ export default function AdminKamarPage() {
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-3.5">
-                    <img
-                      src={kamar.foto}
-                      alt={kamar.nama}
-                      className="h-18 w-20 shrink-0 rounded-2xl object-cover sm:w-24"
-                    />
+                    {kamar.foto ? (
+                      <img
+                        src={kamar.foto}
+                        alt={kamar.nama}
+                        className="h-18 w-20 shrink-0 rounded-2xl object-cover sm:w-24"
+                      />
+                    ) : (
+                      <div className="flex h-18 w-20 shrink-0 items-center justify-center rounded-2xl bg-[#ECE7DF] text-[10px] text-[#0D1E2B]/50 sm:w-24">
+                        No Foto
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <p className="text-[11px] font-medium text-[#9A6A2C]">
                         {kamar.info}
@@ -309,15 +337,9 @@ export default function AdminKamarPage() {
                     <select
                       value={kamar.status}
                       onChange={(e) =>
-                        setDaftarKamar((prev) =>
-                          prev.map((item) =>
-                            item.id === kamar.id
-                              ? {
-                                  ...item,
-                                  status: e.target.value as StatusKamar,
-                                }
-                              : item
-                          )
+                        handleUbahStatus(
+                          kamar.id,
+                          e.target.value as StatusKamar
                         )
                       }
                       className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold outline-none ${
@@ -358,178 +380,21 @@ export default function AdminKamarPage() {
         </div>
       </main>
 
-      {/* MODAL TAMBAH / EDIT */}
       {modeForm && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-          onClick={tutupForm}
-        >
-          <form
-            onSubmit={handleSubmitForm}
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#0D1E2B]/12 bg-[#FAF8F4] p-6 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="font-serif text-lg font-bold">
-                {modeForm === "tambah" ? "Tambah Kamar Baru" : "Edit Data Kamar"}
-              </h2>
-              <button
-                type="button"
-                onClick={tutupForm}
-                className="rounded-full p-1.5 text-[#0D1E2B]/60 hover:bg-[#ECE7DF]"
-                aria-label="Tutup form"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
-                  Nama / Nomor Kamar
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formNama}
-                  onChange={(e) => setFormNama(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs outline-none focus:border-[#0D1E2B] focus:bg-white"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
-                  Lantai &amp; Ukuran
-                </label>
-                <input
-                  type="text"
-                  value={formInfo}
-                  onChange={(e) => setFormInfo(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs outline-none focus:border-[#0D1E2B] focus:bg-white"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
-                  Harga / Bulan (Rp)
-                </label>
-                <input
-                  type="number"
-                  required
-                  min={0}
-                  value={formHarga}
-                  onChange={(e) => setFormHarga(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs outline-none focus:border-[#0D1E2B] focus:bg-white"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
-                  Status Kamar
-                </label>
-                <select
-                  value={formStatus}
-                  onChange={(e) => setFormStatus(e.target.value as StatusKamar)}
-                  className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs font-medium outline-none focus:border-[#0D1E2B] focus:bg-white"
-                >
-                  <option value="Tersedia">Tersedia</option>
-                  <option value="Terisi">Terisi</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="mt-4">
-              <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
-                URL Foto Kamar
-              </label>
-              <input
-                type="text"
-                value={formFoto}
-                onChange={(e) => setFormFoto(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs outline-none focus:border-[#0D1E2B] focus:bg-white"
-              />
-            </div>
-
-            <div className="mt-4">
-              <p className="text-[11px] font-semibold text-[#0D1E2B]/75">
-                Fasilitas Termasuk
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {SEMUA_FASILITAS.map((fas) => {
-                  const aktif = formFasilitas.includes(fas);
-                  return (
-                    <button
-                      key={fas}
-                      type="button"
-                      onClick={() => toggleFasilitasForm(fas)}
-                      className={`rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition ${
-                        aktif
-                          ? "bg-[#0D1E2B] text-white"
-                          : "bg-[#EAE5DC] text-[#0D1E2B]/70 hover:bg-[#DDD5C8]"
-                      }`}
-                    >
-                      {fas}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="mt-5 flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={tutupForm}
-                className="rounded-full bg-[#ECE7DF] px-5 py-2.5 text-xs font-semibold text-[#0D1E2B]"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="rounded-full bg-[#0D1E2B] px-5 py-2.5 text-xs font-semibold text-white"
-              >
-                {modeForm === "tambah" ? "Simpan Kamar" : "Simpan Perubahan"}
-              </button>
-            </div>
-          </form>
-        </div>
+        <ModalFormKamar
+          mode={modeForm}
+          kamarAwal={kamarEdit}
+          onTutup={tutupForm}
+          onSimpan={handleSimpanKamar}
+        />
       )}
 
-      {/* MODAL KONFIRMASI HAPUS */}
       {kamarHapus && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-          onClick={() => setKamarHapus(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-3xl border border-[#0D1E2B]/12 bg-[#FAF8F4] p-6 text-center shadow-2xl"
-          >
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#FBEAE8] text-[#B33A3A]">
-              <Trash2 className="h-5 w-5" />
-            </div>
-            <h3 className="mt-4 font-serif text-lg font-bold">Hapus Kamar?</h3>
-            <p className="mt-1.5 text-xs text-[#0D1E2B]/65">
-              Yakin ingin menghapus{" "}
-              <span className="font-semibold text-[#0D1E2B]">
-                {kamarHapus.nama}
-              </span>
-              ? Tindakan ini tidak bisa dibatalkan.
-            </p>
-            <div className="mt-5 grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setKamarHapus(null)}
-                className="rounded-full bg-[#ECE7DF] py-2.5 text-xs font-semibold text-[#0D1E2B]"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={() => konfirmasiHapus(kamarHapus.id)}
-                className="rounded-full bg-[#B33A3A] py-2.5 text-xs font-semibold text-white"
-              >
-                Ya, Hapus
-              </button>
-            </div>
-          </div>
-        </div>
+        <ModalHapusKamar
+          kamar={kamarHapus}
+          onBatal={() => setKamarHapus(null)}
+          onKonfirmasi={konfirmasiHapus}
+        />
       )}
     </div>
   );
