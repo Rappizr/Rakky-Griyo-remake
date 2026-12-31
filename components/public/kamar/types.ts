@@ -5,16 +5,22 @@ export interface DurasiOption {
   label: string;
   shortLabel: string;
   bulan: number;
-  diskon: number;
 }
 
 export interface KamarDetail {
   id: string;
   nama: string;
   info: string;
+  deskripsi?: string;
   harga: number;
+  deposit: number;
+  diskon_3_bulan: number;
+  diskon_6_bulan: number;
+  diskon_12_bulan: number;
   status: "Tersedia" | "Terisi";
+  tipe: "Biasa" | "VIP";
   foto: string;
+  fotoUrls: string[];
   fasilitas: string[];
 }
 
@@ -25,13 +31,13 @@ export interface PengaturanKamar {
 }
 
 export const DURASI_OPTIONS: DurasiOption[] = [
-  { id: "1", label: "1 Bulan", shortLabel: "1 Bln", bulan: 1, diskon: 0 },
-  { id: "3", label: "3 Bulan", shortLabel: "3 Bln", bulan: 3, diskon: 0.05 },
-  { id: "6", label: "6 Bulan", shortLabel: "6 Bln", bulan: 6, diskon: 0.1 },
-  { id: "12", label: "1 Tahun", shortLabel: "1 Thn", bulan: 12, diskon: 0.15 },
+  { id: "1", label: "1 Bulan", shortLabel: "1 Bln", bulan: 1 },
+  { id: "3", label: "3 Bulan", shortLabel: "3 Bln", bulan: 3 },
+  { id: "6", label: "6 Bulan", shortLabel: "6 Bln", bulan: 6 },
+  { id: "12", label: "1 Tahun", shortLabel: "1 Thn", bulan: 12 },
 ];
 
-export const DEPOSIT_KEAMANAN = 500000;
+export const DEPOSIT_KEAMANAN = 0;
 
 export function formatRupiah(nominal: number) {
   return new Intl.NumberFormat("id-ID", {

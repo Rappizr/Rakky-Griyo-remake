@@ -9,6 +9,10 @@ export interface KamarBeranda {
   areaSqm: number;
   pricePerMonth: number;
   pricePerYear: number;
+  deposit?: number;
+  diskon_3_bulan?: number;
+  diskon_6_bulan?: number;
+  diskon_12_bulan?: number;
   status: StatusKamar;
   image: string;
   description: string;

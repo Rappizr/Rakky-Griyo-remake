@@ -3,8 +3,14 @@
 export function AdminLoginHero() {
   return (
     <div className="relative flex flex-col justify-between overflow-hidden bg-[#0D1E2B] p-10 text-white lg:col-span-5">
+      {/* Gambar Background */}
+      <img
+        src="/images/hero/loginpeng.png"
+        alt="Rakky Griyo Asri"
+        className="absolute inset-0 h-full w-full object-cover opacity-55"
+      />
       <div className="absolute inset-0 bg-[#0D1E2B]/55" />
-      <div className="absolute inset-0 bg-linear-to-t from-[#0D1E2B]/95 via-[#0D1E2B]/40 to-[#0D1E2B]/60" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0D1E2B]/95 via-[#0D1E2B]/40 to-[#0D1E2B]/60" />
 
       {/* Logo Atas */}
       <div className="relative z-10 flex items-center gap-3">

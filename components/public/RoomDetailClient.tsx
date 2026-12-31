@@ -6,7 +6,6 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, MessageCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import {
-  DEPOSIT_KEAMANAN,
   DURASI_OPTIONS,
   KamarDetail,
   PengaturanKamar,
@@ -42,7 +41,9 @@ export function RoomDetailClient() {
           await Promise.all([
             supabase
               .from("kamar")
-              .select("id, nama, info, harga, status, foto, fasilitas"),
+              .select(
+                "id, nama, info, deskripsi, harga, deposit, diskon_3_bulan, diskon_6_bulan, diskon_12_bulan, status, tipe, foto, foto_urls, fasilitas"
+              ),
             supabase
               .from("pengaturan")
               .select("whatsapp, peraturan, jam_malam")
@@ -58,13 +59,27 @@ export function RoomDetailClient() {
                 buatSlug(String(row.nama || ""), String(row.id)) === slugParam
             ) ?? listKamar[0];
 
+          const fotoUtama = String(found.foto || "");
+          const fotoUrls = Array.isArray(found.foto_urls)
+            ? found.foto_urls.filter(Boolean)
+            : fotoUtama
+            ? [fotoUtama]
+            : [];
+
           setKamar({
             id: String(found.id),
             nama: String(found.nama || "Unit Kamar"),
             info: String(found.info || ""),
+            deskripsi: String(found.deskripsi || ""),
             harga: Number(found.harga) || 0,
+            deposit: Number(found.deposit) || 0,
+            diskon_3_bulan: Number(found.diskon_3_bulan) || 0,
+            diskon_6_bulan: Number(found.diskon_6_bulan) || 0,
+            diskon_12_bulan: Number(found.diskon_12_bulan) || 0,
             status: found.status === "Terisi" ? "Terisi" : "Tersedia",
-            foto: String(found.foto || ""),
+            tipe: found.tipe === "VIP" ? "VIP" : "Biasa",
+            foto: fotoUtama,
+            fotoUrls,
             fasilitas: Array.isArray(found.fasilitas) ? found.fasilitas : [],
           });
         }
@@ -91,10 +106,27 @@ export function RoomDetailClient() {
 
   const kalkulasi = useMemo(() => {
     const hargaBulanan = kamar?.harga ?? 0;
+    const depositKamar = kamar?.deposit ?? 0;
+
+    const diskonPersen =
+      durasiAktif.bulan === 3
+        ? kamar?.diskon_3_bulan ?? 0
+        : durasiAktif.bulan === 6
+        ? kamar?.diskon_6_bulan ?? 0
+        : durasiAktif.bulan === 12
+        ? kamar?.diskon_12_bulan ?? 0
+        : 0;
+
+    const diskonMaks = Math.max(
+      kamar?.diskon_3_bulan ?? 0,
+      kamar?.diskon_6_bulan ?? 0,
+      kamar?.diskon_12_bulan ?? 0
+    );
+
     const subtotalNormal = hargaBulanan * durasiAktif.bulan;
-    const potongan = Math.round(subtotalNormal * durasiAktif.diskon);
+    const potongan = Math.round((subtotalNormal * diskonPersen) / 100);
     const biayaSewa = subtotalNormal - potongan;
-    const totalPembayaran = biayaSewa + DEPOSIT_KEAMANAN;
+    const totalPembayaran = biayaSewa + depositKamar;
 
     let checkoutLabel = "-";
     if (tanggalMasuk) {
@@ -108,6 +140,9 @@ export function RoomDetailClient() {
     return {
       biayaSewa,
       potongan,
+      diskonPersen,
+      diskonMaks,
+      depositKamar,
       totalPembayaran,
       checkoutLabel,
     };
@@ -183,7 +218,11 @@ export function RoomDetailClient() {
           </span>
         </div>
 
-        <RoomGallery namaKamar={kamar.nama} fotoUtama={kamar.foto} />
+        <RoomGallery
+          namaKamar={kamar.nama}
+          fotoUtama={kamar.foto}
+          fotoUrls={kamar.fotoUrls}
+        />
 
         <div className="mt-5 grid grid-cols-1 gap-6 md:mt-8 lg:grid-cols-12 lg:gap-8">
           <RoomInfoTabs
@@ -192,6 +231,7 @@ export function RoomDetailClient() {
             durasiId={durasiId}
             tanggalMasuk={tanggalMasuk}
             checkoutLabel={kalkulasi.checkoutLabel}
+            diskonMaks={kalkulasi.diskonMaks}
             onChangeDurasi={setDurasiId}
             onChangeTanggal={setTanggalMasuk}
           />
@@ -203,6 +243,9 @@ export function RoomDetailClient() {
             tanggalMasuk={tanggalMasuk}
             biayaSewa={kalkulasi.biayaSewa}
             potongan={kalkulasi.potongan}
+            diskonPersen={kalkulasi.diskonPersen}
+            diskonMaks={kalkulasi.diskonMaks}
+            depositKamar={kalkulasi.depositKamar}
             totalPembayaran={kalkulasi.totalPembayaran}
             checkoutLabel={kalkulasi.checkoutLabel}
             linkWa={linkWa}

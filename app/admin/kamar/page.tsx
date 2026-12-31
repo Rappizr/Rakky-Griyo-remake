@@ -45,7 +45,9 @@ export default function AdminKamarPage() {
       setLoading(true);
       const { data, error } = await supabase
         .from("kamar")
-        .select("id, nama, info, harga, status, foto, fasilitas")
+        .select(
+          "id, nama, info, deskripsi, harga, deposit, diskon_3_bulan, diskon_6_bulan, diskon_12_bulan, status, tipe, foto, foto_urls, fasilitas"
+        )
         .order("nama", { ascending: true });
 
       if (error) {
@@ -56,9 +58,16 @@ export default function AdminKamarPage() {
             id: String(row.id),
             nama: String(row.nama || ""),
             info: String(row.info || ""),
+            deskripsi: String(row.deskripsi || ""),
             harga: Number(row.harga) || 0,
+            deposit: Number(row.deposit) || 0,
+            diskon_3_bulan: Number(row.diskon_3_bulan) || 0,
+            diskon_6_bulan: Number(row.diskon_6_bulan) || 0,
+            diskon_12_bulan: Number(row.diskon_12_bulan) || 0,
             status: row.status === "Terisi" ? "Terisi" : "Tersedia",
+            tipe: row.tipe === "VIP" ? "VIP" : "Biasa",
             foto: String(row.foto || ""),
+            foto_urls: Array.isArray(row.foto_urls) ? row.foto_urls : [],
             fasilitas: Array.isArray(row.fasilitas) ? row.fasilitas : [],
           }))
         );
@@ -76,7 +85,8 @@ export default function AdminKamarPage() {
       const cocokCari =
         !q ||
         k.nama.toLowerCase().includes(q) ||
-        k.info.toLowerCase().includes(q);
+        k.info.toLowerCase().includes(q) ||
+        k.tipe.toLowerCase().includes(q);
       return cocokStatus && cocokCari;
     });
   }, [daftarKamar, filterStatus, cari]);
@@ -100,17 +110,26 @@ export default function AdminKamarPage() {
     data: Omit<KamarItem, "id">,
     editId?: string
   ) => {
+    const payload = {
+      nama: data.nama,
+      info: data.info,
+      deskripsi: data.deskripsi ?? "",
+      harga: data.harga,
+      deposit: data.deposit ?? 0,
+      diskon_3_bulan: data.diskon_3_bulan ?? 0,
+      diskon_6_bulan: data.diskon_6_bulan ?? 0,
+      diskon_12_bulan: data.diskon_12_bulan ?? 0,
+      status: data.status,
+      tipe: data.tipe,
+      foto: data.foto,
+      foto_urls: data.foto_urls ?? [],
+      fasilitas: data.fasilitas,
+    };
+
     if (editId) {
       const { error } = await supabase
         .from("kamar")
-        .update({
-          nama: data.nama,
-          info: data.info,
-          harga: data.harga,
-          status: data.status,
-          foto: data.foto,
-          fasilitas: data.fasilitas,
-        })
+        .update(payload)
         .eq("id", editId);
 
       if (error) {
@@ -119,21 +138,16 @@ export default function AdminKamarPage() {
       }
 
       setDaftarKamar((prev) =>
-        prev.map((k) => (k.id === editId ? { id: editId, ...data } : k))
+        prev.map((k) => (k.id === editId ? { id: editId, ...payload } : k))
       );
       tampilkanNotif("Perubahan kamar berhasil disimpan.");
     } else {
       const { data: inserted, error } = await supabase
         .from("kamar")
-        .insert({
-          nama: data.nama,
-          info: data.info,
-          harga: data.harga,
-          status: data.status,
-          foto: data.foto,
-          fasilitas: data.fasilitas,
-        })
-        .select("id, nama, info, harga, status, foto, fasilitas")
+        .insert(payload)
+        .select(
+          "id, nama, info, deskripsi, harga, deposit, diskon_3_bulan, diskon_6_bulan, diskon_12_bulan, status, tipe, foto, foto_urls, fasilitas"
+        )
         .single();
 
       if (error || !inserted) {
@@ -145,9 +159,16 @@ export default function AdminKamarPage() {
         id: String(inserted.id),
         nama: String(inserted.nama || ""),
         info: String(inserted.info || ""),
+        deskripsi: String(inserted.deskripsi || ""),
         harga: Number(inserted.harga) || 0,
+        deposit: Number(inserted.deposit) || 0,
+        diskon_3_bulan: Number(inserted.diskon_3_bulan) || 0,
+        diskon_6_bulan: Number(inserted.diskon_6_bulan) || 0,
+        diskon_12_bulan: Number(inserted.diskon_12_bulan) || 0,
         status: inserted.status === "Terisi" ? "Terisi" : "Tersedia",
+        tipe: inserted.tipe === "VIP" ? "VIP" : "Biasa",
         foto: String(inserted.foto || ""),
+        foto_urls: Array.isArray(inserted.foto_urls) ? inserted.foto_urls : [],
         fasilitas: Array.isArray(inserted.fasilitas) ? inserted.fasilitas : [],
       };
       setDaftarKamar((prev) => [kamarBaru, ...prev]);
@@ -294,11 +315,18 @@ export default function AdminKamarPage() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-3.5">
                     {kamar.foto ? (
-                      <img
-                        src={kamar.foto}
-                        alt={kamar.nama}
-                        className="h-18 w-20 shrink-0 rounded-2xl object-cover sm:w-24"
-                      />
+                      <div className="relative h-18 w-20 shrink-0 sm:w-24">
+                        <img
+                          src={kamar.foto}
+                          alt={kamar.nama}
+                          className="h-full w-full rounded-2xl object-cover"
+                        />
+                        {kamar.foto_urls && kamar.foto_urls.length > 1 && (
+                          <span className="absolute bottom-1 right-1 rounded-full bg-[#0D1E2B]/80 px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                            +{kamar.foto_urls.length - 1}
+                          </span>
+                        )}
+                      </div>
                     ) : (
                       <div className="flex h-18 w-20 shrink-0 items-center justify-center rounded-2xl bg-[#ECE7DF] text-[10px] text-[#0D1E2B]/50 sm:w-24">
                         No Foto
@@ -308,14 +336,30 @@ export default function AdminKamarPage() {
                       <p className="text-[11px] font-medium text-[#9A6A2C]">
                         {kamar.info}
                       </p>
-                      <p className="truncate font-serif text-base font-bold">
-                        {kamar.nama}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="truncate font-serif text-base font-bold">
+                          {kamar.nama}
+                        </p>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            kamar.tipe === "VIP"
+                              ? "bg-[#9A6A2C]/15 text-[#9A6A2C]"
+                              : "bg-[#EFECE6] text-[#0D1E2B]/65"
+                          }`}
+                        >
+                          {kamar.tipe}
+                        </span>
+                      </div>
                       <p className="text-xs font-semibold text-[#0D1E2B]">
                         {formatRupiah(kamar.harga)}
                         <span className="font-normal text-[#0D1E2B]/55">
                           /bln
                         </span>
+                        {kamar.deposit ? (
+                          <span className="ml-2 font-normal text-[#0D1E2B]/55">
+                            • Deposit {formatRupiah(kamar.deposit)}
+                          </span>
+                        ) : null}
                       </p>
                       {kamar.fasilitas.length > 0 && (
                         <div className="mt-1.5 hidden flex-wrap gap-1.5 sm:flex">

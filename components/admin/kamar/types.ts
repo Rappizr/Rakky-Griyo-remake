@@ -1,12 +1,20 @@
 export type StatusKamar = "Tersedia" | "Terisi";
+export type TipeKamar = "Biasa" | "VIP";
 
 export interface KamarItem {
   id: string;
   nama: string;
   info: string;
+  deskripsi?: string;
   harga: number;
+  deposit?: number;
+  diskon_3_bulan?: number;
+  diskon_6_bulan?: number;
+  diskon_12_bulan?: number;
   status: StatusKamar;
+  tipe: TipeKamar;
   foto: string;
+  foto_urls?: string[];
   fasilitas: string[];
 }
 

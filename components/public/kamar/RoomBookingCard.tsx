@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { ArrowRight, MessageCircle } from "lucide-react";
 import {
-  DEPOSIT_KEAMANAN,
   DURASI_OPTIONS,
   DurasiOption,
   KamarDetail,
@@ -17,6 +16,9 @@ interface RoomBookingCardProps {
   tanggalMasuk: string;
   biayaSewa: number;
   potongan: number;
+  diskonPersen: number;
+  diskonMaks: number;
+  depositKamar: number;
   totalPembayaran: number;
   checkoutLabel: string;
   linkWa: string;
@@ -32,6 +34,9 @@ export function RoomBookingCard({
   tanggalMasuk,
   biayaSewa,
   potongan,
+  diskonPersen,
+  diskonMaks,
+  depositKamar,
   totalPembayaran,
   checkoutLabel,
   linkWa,
@@ -52,9 +57,11 @@ export function RoomBookingCard({
             <span className="text-xs font-medium text-[#0D1E2B]/60">
               Tarif Sewa
             </span>
-            <span className="rounded-full bg-[#F8EFE2] px-2.5 py-1 text-[11px] font-semibold text-[#9A6A2C]">
-              Hemat hingga 15%
-            </span>
+            {diskonMaks > 0 && (
+              <span className="rounded-full bg-[#F8EFE2] px-2.5 py-1 text-[11px] font-semibold text-[#9A6A2C]">
+                Hemat hingga {diskonMaks}%
+              </span>
+            )}
           </div>
 
           <p className="mt-1.5 font-serif text-3xl font-bold text-[#0D1E2B]">
@@ -117,20 +124,20 @@ export function RoomBookingCard({
             </div>
             {potongan > 0 && (
               <div className="flex items-center justify-between text-[#1C6E4B]">
-                <span>
-                  Diskon Durasi ({Math.round(durasiAktif.diskon * 100)}%)
-                </span>
+                <span>Diskon Durasi ({diskonPersen}%)</span>
                 <span className="font-semibold">
                   -{formatRupiah(potongan)}
                 </span>
               </div>
             )}
-            <div className="flex items-center justify-between text-[#0D1E2B]/70">
-              <span>Deposit Keamanan (Dikembalikan)</span>
-              <span className="font-semibold text-[#0D1E2B]">
-                {formatRupiah(DEPOSIT_KEAMANAN)}
-              </span>
-            </div>
+            {depositKamar > 0 && (
+              <div className="flex items-center justify-between text-[#0D1E2B]/70">
+                <span>Deposit Keamanan (Dikembalikan)</span>
+                <span className="font-semibold text-[#0D1E2B]">
+                  {formatRupiah(depositKamar)}
+                </span>
+              </div>
+            )}
 
             <div className="border-t border-[#0D1E2B]/10 pt-2.5">
               <div className="flex items-center justify-between">
@@ -171,7 +178,8 @@ export function RoomBookingCard({
       <div className="fixed bottom-0 left-0 right-0 z-50 flex items-center justify-between border-t border-[#0D1E2B]/10 bg-white/95 px-4 py-3 backdrop-blur-md lg:hidden">
         <div>
           <p className="text-[10px] text-[#0D1E2B]/60">
-            Total ({durasiAktif.shortLabel} + Deposit)
+            Total ({durasiAktif.shortLabel}
+            {depositKamar > 0 ? " + Deposit" : ""})
           </p>
           <p className="font-serif text-lg font-bold text-[#0D1E2B]">
             {formatRupiah(totalPembayaran)}

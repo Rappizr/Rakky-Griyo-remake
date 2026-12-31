@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { LoginPenghuniBanner } from "@/components/penghuni/login/LoginPenghuniBanner";
@@ -15,7 +14,6 @@ function formatNomorWa(telepon: string) {
 }
 
 export default function LoginPenghuniPage() {
-  const router = useRouter();
   const [whatsappPemilik, setWhatsappPemilik] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -26,9 +24,9 @@ export default function LoginPenghuniPage() {
       localStorage.getItem("penghuni_session") ||
       sessionStorage.getItem("penghuni_session");
     if (rawSession) {
-      router.replace("/penghuni");
+      window.location.href = "/penghuni";
     }
-  }, [router]);
+  }, []);
 
   // Ambil nomor WhatsApp pemilik dari tabel `pengaturan`
   useEffect(() => {
@@ -101,7 +99,13 @@ export default function LoginPenghuniPage() {
         })
       );
 
-      router.push("/penghuni");
+      // Set cookie agar middleware mengizinkan akses ke /penghuni
+      const maxAge = ingatSaya ? "; max-age=2592000" : "";
+      document.cookie = `rga_penghuni_session=${encodeURIComponent(
+        data.id
+      )}; path=/${maxAge}; SameSite=Lax`;
+
+      window.location.href = "/penghuni";
     } catch {
       setError("Terjadi kesalahan saat masuk.");
     } finally {
@@ -119,7 +123,7 @@ export default function LoginPenghuniPage() {
     <div className="min-h-screen bg-[#F5F2EC] text-[#0D1E2B]">
       <div className="grid min-h-screen grid-cols-1 lg:grid-cols-12">
         {/* Banner Kiri / Atas */}
-        <LoginPenghuniBanner />
+        <LoginPenghuniBanner fotoBanner="/images/hero/loginpeng.png" />
 
         {/* Kolom Kanan: Form Login */}
         <div className="flex flex-1 flex-col justify-between px-5 py-7 sm:px-8 lg:col-span-6 lg:justify-center lg:px-14">

@@ -2,14 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { AdminLoginHero } from "@/components/admin/login/AdminLoginHero";
 import { AdminLoginForm } from "@/components/admin/login/AdminLoginForm";
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -20,11 +18,11 @@ export default function AdminLoginPage() {
         data: { session },
       } = await supabase.auth.getSession();
       if (session) {
-        router.replace("/admin");
+        window.location.href = "/admin";
       }
     };
     cekSesi();
-  }, [router]);
+  }, []);
 
   const handleLogin = async (email: string, password: string) => {
     setError("");
@@ -47,8 +45,8 @@ export default function AdminLoginPage() {
         return;
       }
 
-      router.push("/admin");
-      router.refresh();
+      // Full reload agar middleware langsung membaca cookie sesi Supabase
+      window.location.href = "/admin";
     } catch {
       setError("Terjadi kesalahan saat mencoba masuk. Silakan coba lagi.");
     } finally {

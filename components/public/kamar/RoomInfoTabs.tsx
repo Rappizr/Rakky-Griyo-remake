@@ -7,6 +7,7 @@ import {
   KamarDetail,
   PengaturanKamar,
   TabKey,
+  formatRupiah,
 } from "./types";
 
 interface RoomInfoTabsProps {
@@ -15,6 +16,7 @@ interface RoomInfoTabsProps {
   durasiId: string;
   tanggalMasuk: string;
   checkoutLabel: string;
+  diskonMaks: number;
   onChangeDurasi: (id: string) => void;
   onChangeTanggal: (val: string) => void;
 }
@@ -25,6 +27,7 @@ export function RoomInfoTabs({
   durasiId,
   tanggalMasuk,
   checkoutLabel,
+  diskonMaks,
   onChangeDurasi,
   onChangeTanggal,
 }: RoomInfoTabsProps) {
@@ -48,8 +51,17 @@ export function RoomInfoTabs({
           />
           {kamar.status}
         </span>
+        <span
+          className={`rounded-full px-3 py-1 font-semibold ${
+            kamar.tipe === "VIP"
+              ? "bg-[#F8EBD8] text-[#9A6A2C]"
+              : "bg-[#EAE5DC] text-[#0D1E2B]/75"
+          }`}
+        >
+          {kamar.tipe}
+        </span>
         {kamar.info && (
-          <span className="rounded-full bg-[#F8EBD8] px-3 py-1 font-semibold text-[#9A6A2C]">
+          <span className="rounded-full bg-[#F8EBD8]/70 px-3 py-1 font-semibold text-[#9A6A2C]">
             {kamar.info}
           </span>
         )}
@@ -59,15 +71,25 @@ export function RoomInfoTabs({
         {kamar.nama}
       </h1>
 
+      {kamar.deskripsi && (
+        <p className="mt-2.5 max-w-2xl break-words text-sm leading-relaxed text-[#0D1E2B]/70">
+          {kamar.deskripsi}
+        </p>
+      )}
+
+      <hr className="my-5 hidden border-[#0D1E2B]/10 sm:block" />
+
       {/* Simulasi Durasi Sewa (Khusus Mobile) */}
       <div className="mt-5 rounded-2xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-4 lg:hidden">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-[#0D1E2B]">
             Simulasi Durasi Sewa
           </span>
-          <span className="rounded-full bg-[#F8EBD8] px-2.5 py-0.5 text-[10px] font-semibold text-[#9A6A2C]">
-            Hemat hingga 15%
-          </span>
+          {diskonMaks > 0 && (
+            <span className="rounded-full bg-[#F8EBD8] px-2.5 py-0.5 text-[10px] font-semibold text-[#9A6A2C]">
+              Hemat hingga {diskonMaks}%
+            </span>
+          )}
         </div>
 
         <input
@@ -99,12 +121,16 @@ export function RoomInfoTabs({
             Check-out:{" "}
             <strong className="text-[#0D1E2B]">{checkoutLabel}</strong>
           </span>
-          <span className="text-[#0D1E2B]/65">+ Deposit Rp 500rb</span>
+          {kamar.deposit > 0 && (
+            <span className="text-[#0D1E2B]/65">
+              + Deposit {formatRupiah(kamar.deposit)}
+            </span>
+          )}
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:mt-7 sm:flex-wrap sm:px-0">
+      <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:mt-0 sm:flex-wrap sm:px-0">
         {[
           { id: "kamar", label: "Fasilitas Kamar" },
           { id: "peraturan", label: "Peraturan Kost", short: "Peraturan" },

@@ -7,14 +7,16 @@ interface LoginPenghuniBannerProps {
   fotoBanner?: string;
 }
 
-export function LoginPenghuniBanner({ fotoBanner }: LoginPenghuniBannerProps) {
+export function LoginPenghuniBanner({
+  fotoBanner = "/images/hero/loginpeng.png",
+}: LoginPenghuniBannerProps) {
   return (
     <div className="relative h-60 overflow-hidden bg-[#0D1E2B] lg:col-span-6 lg:h-auto lg:min-h-screen">
       {fotoBanner && (
         <img
           src={fotoBanner}
           alt="Kamar Rakky Griyo Asri"
-          className="h-full w-full object-cover opacity-45"
+          className="absolute inset-0 h-full w-full object-cover opacity-55"
         />
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-[#0D1E2B] via-[#0D1E2B]/55 to-[#0D1E2B]/30" />
