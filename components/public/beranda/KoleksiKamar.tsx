@@ -3,7 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Tag } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Tag,
+} from "lucide-react";
 import { KamarBeranda, formatRupiah } from "./types";
 
 interface KoleksiKamarProps {
@@ -34,6 +40,7 @@ export function KoleksiKamar({
   onChangeFilterStatus,
 }: KoleksiKamarProps) {
   const [halamanAktif, setHalamanAktif] = useState(1);
+  const [isHoverPromo, setIsHoverPromo] = useState(false);
   const sliderRef = useRef<HTMLDivElement>(null);
 
   const tampilkanHarga = (hargaBulan: number, hargaTahun: number) =>
@@ -79,7 +86,7 @@ export function KoleksiKamar({
     return roomsFiltered.slice(start, start + ITEM_PER_HALAMAN_MOBILE);
   }, [roomsFiltered, halamanMobile]);
 
-  // Filter hanya kamar yang memiliki diskon > 0%
+  // Promo Diskon: independen (tidak terpengaruh filter Kost/Kontrak atau Semua/Tersedia)
   const kamarDiskon = useMemo(() => {
     return (rooms as KamarDenganDiskon[])
       .map((k) => {
@@ -93,8 +100,7 @@ export function KoleksiKamar({
         else if (maksDiskon === d6 && d6 > 0) labelDurasi = "Khusus 6 Bln";
         else if (maksDiskon === d3 && d3 > 0) labelDurasi = "Khusus 3 Bln";
 
-        const hargaAsli =
-          skemaSewa === "Kost" ? k.pricePerMonth : k.pricePerYear;
+        const hargaAsli = k.pricePerMonth;
         const hargaDiskon = Math.round(hargaAsli * (1 - maksDiskon / 100));
 
         return {
@@ -106,16 +112,37 @@ export function KoleksiKamar({
         };
       })
       .filter((k) => k.maksDiskon > 0);
-  }, [rooms, skemaSewa]);
+  }, [rooms]);
 
   const geserSlider = (arah: "kiri" | "kanan") => {
     if (!sliderRef.current) return;
-    const jarak = 310;
+    const jarak = window.innerWidth < 640 ? 237 : 306;
     sliderRef.current.scrollBy({
       left: arah === "kanan" ? jarak : -jarak,
       behavior: "smooth",
     });
   };
+
+  // Auto-scroll slider kamar diskon setiap 3.5 detik
+  useEffect(() => {
+    if (kamarDiskon.length <= 1 || isHoverPromo) return;
+
+    const interval = setInterval(() => {
+      const el = sliderRef.current;
+      if (!el) return;
+
+      const sudahDiUjung = el.scrollLeft + el.clientWidth >= el.scrollWidth - 8;
+
+      if (sudahDiUjung) {
+        el.scrollTo({ left: 0, behavior: "smooth" });
+      } else {
+        const jarak = window.innerWidth < 640 ? 237 : 306;
+        el.scrollBy({ left: jarak, behavior: "smooth" });
+      }
+    }, 3500);
+
+    return () => clearInterval(interval);
+  }, [kamarDiskon.length, isHoverPromo]);
 
   return (
     <section
@@ -207,7 +234,7 @@ export function KoleksiKamar({
                       className={`rounded-full px-2 py-0.5 text-[9px] font-semibold backdrop-blur ${
                         kamar.status === "Tersedia"
                           ? "bg-emerald-500/80 text-white"
-                          : "bg-slate-800/80 text-slate-200"
+                          : "bg-[#B33A3A]/85 text-white"
                       }`}
                     >
                       ● {kamar.status}
@@ -230,18 +257,22 @@ export function KoleksiKamar({
                         {satuanHarga}
                       </span>
                     </p>
-                    <Link
-                      href={`/kamar/${kamar.slug}`}
-                      className={`mt-2 flex w-full items-center justify-center rounded-full py-1.5 text-[10px] font-semibold transition ${
-                        kamar.status === "Tersedia"
-                          ? "bg-[#E9B97C] text-[#0D1E2B]"
-                          : "border border-white/30 bg-white/10 text-white backdrop-blur"
-                      }`}
-                    >
-                      {kamar.status === "Tersedia"
-                        ? "Detail & Pesan"
-                        : "Lihat Detail"}
-                    </Link>
+                    {kamar.status === "Tersedia" ? (
+                      <Link
+                        href={`/kamar/${kamar.slug}`}
+                        className="mt-2 flex w-full items-center justify-center rounded-full bg-[#E9B97C] py-1.5 text-[10px] font-semibold text-[#0D1E2B] transition"
+                      >
+                        Detail &amp; Pesan
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        className="mt-2 flex w-full cursor-not-allowed items-center justify-center rounded-full border border-white/25 bg-white/10 py-1.5 text-[10px] font-semibold text-white/75 backdrop-blur"
+                      >
+                        Sudah Terisi
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -249,38 +280,38 @@ export function KoleksiKamar({
 
             {/* Pagination Mobile */}
             {totalHalamanMobile > 1 && (
-              <div className="mt-5 flex items-center justify-between gap-2">
-                <p className="text-[11px] text-slate-500">
-                  Hal {halamanMobile} dari {totalHalamanMobile} •{" "}
-                  {kamarMobileHalamanIni.length} unit
-                </p>
-                <div className="inline-flex items-center gap-1 rounded-full border border-[#0D1E2B]/10 bg-white p-1 shadow-xs">
+              <div className="mt-5 flex flex-col items-center gap-2">
+                <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#0D1E2B]/10 bg-white px-2 py-1 shadow-xs">
                   <button
                     type="button"
                     disabled={halamanMobile === 1}
                     onClick={() => setHalamanAktif((p) => Math.max(1, p - 1))}
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-[#0D1E2B] hover:bg-[#F5F2EC] disabled:opacity-35"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#0D1E2B] hover:bg-[#F5F2EC] disabled:opacity-35"
                     aria-label="Halaman sebelumnya"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                   </button>
-                  {Array.from(
-                    { length: totalHalamanMobile },
-                    (_, i) => i + 1
-                  ).map((no) => (
-                    <button
-                      key={no}
-                      type="button"
-                      onClick={() => setHalamanAktif(no)}
-                      className={`flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-[11px] font-semibold transition ${
-                        halamanMobile === no
-                          ? "bg-[#0D1E2B] text-white"
-                          : "text-[#0D1E2B]/70 hover:bg-[#F5F2EC]"
-                      }`}
-                    >
-                      {no}
-                    </button>
-                  ))}
+
+                  <div className="flex max-w-[58vw] items-center gap-1 overflow-x-auto scrollbar-none">
+                    {Array.from(
+                      { length: totalHalamanMobile },
+                      (_, i) => i + 1
+                    ).map((no) => (
+                      <button
+                        key={no}
+                        type="button"
+                        onClick={() => setHalamanAktif(no)}
+                        className={`flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full px-2 text-[11px] font-semibold transition ${
+                          halamanMobile === no
+                            ? "bg-[#0D1E2B] text-white"
+                            : "text-[#0D1E2B]/70 hover:bg-[#F5F2EC]"
+                        }`}
+                      >
+                        {no}
+                      </button>
+                    ))}
+                  </div>
+
                   <button
                     type="button"
                     disabled={halamanMobile === totalHalamanMobile}
@@ -289,12 +320,17 @@ export function KoleksiKamar({
                         Math.min(totalHalamanMobile, p + 1)
                       )
                     }
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-[#0D1E2B] hover:bg-[#F5F2EC] disabled:opacity-35"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#0D1E2B] hover:bg-[#F5F2EC] disabled:opacity-35"
                     aria-label="Halaman berikutnya"
                   >
                     <ChevronRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
+
+                <p className="text-[11px] text-slate-500">
+                  Halaman {halamanMobile} dari {totalHalamanMobile} •{" "}
+                  {kamarMobileHalamanIni.length} unit
+                </p>
               </div>
             )}
           </div>
@@ -319,7 +355,13 @@ export function KoleksiKamar({
                 <div className="absolute inset-0 bg-linear-to-t from-[#0D1E2B]/95 via-[#0D1E2B]/55 to-[#0D1E2B]/30" />
 
                 <div className="relative z-10 flex items-center justify-between">
-                  <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-medium backdrop-blur">
+                  <span
+                    className={`rounded-full px-3 py-1 text-[11px] font-medium backdrop-blur ${
+                      kamarUtama.status === "Tersedia"
+                        ? "bg-white/15"
+                        : "bg-[#B33A3A]/85"
+                    }`}
+                  >
                     ● {kamarUtama.status}
                   </span>
                   <span className="rounded-full bg-[#E9B97C] px-3 py-1 text-[11px] font-semibold text-[#0D1E2B]">
@@ -352,12 +394,23 @@ export function KoleksiKamar({
                     <p className="text-[11px] text-slate-300">
                       {kamarUtama.facilities.slice(0, 4).join(" • ")}
                     </p>
-                    <Link
-                      href={`/kamar/${kamarUtama.slug}`}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#E9B97C] px-4 py-2 text-xs font-semibold text-[#0D1E2B] transition hover:bg-[#dfb070]"
-                    >
-                      Lihat &amp; Pesan <ChevronRight className="h-3.5 w-3.5" />
-                    </Link>
+                    {kamarUtama.status === "Tersedia" ? (
+                      <Link
+                        href={`/kamar/${kamarUtama.slug}`}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#E9B97C] px-4 py-2 text-xs font-semibold text-[#0D1E2B] transition hover:bg-[#dfb070]"
+                      >
+                        Lihat &amp; Pesan{" "}
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white/75 backdrop-blur"
+                      >
+                        Sudah Terisi
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -383,7 +436,7 @@ export function KoleksiKamar({
                           className={`relative z-10 ml-2 mt-2 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                             kamar.status === "Tersedia"
                               ? "bg-emerald-600 text-white"
-                              : "bg-slate-700 text-white"
+                              : "bg-[#B33A3A] text-white"
                           }`}
                         >
                           ● {kamar.status}
@@ -414,16 +467,22 @@ export function KoleksiKamar({
                               {satuanHarga}
                             </span>
                           </p>
-                          <Link
-                            href={`/kamar/${kamar.slug}`}
-                            className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                              kamar.status === "Tersedia"
-                                ? "bg-[#0D1E2B] text-white hover:bg-[#1a3346]"
-                                : "border border-slate-300 text-slate-700 hover:bg-slate-100"
-                            }`}
-                          >
-                            {kamar.status === "Tersedia" ? "Pesan" : "Detail"}
-                          </Link>
+                          {kamar.status === "Tersedia" ? (
+                            <Link
+                              href={`/kamar/${kamar.slug}`}
+                              className="shrink-0 rounded-full bg-[#0D1E2B] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1a3346]"
+                            >
+                              Pesan
+                            </Link>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled
+                              className="shrink-0 cursor-not-allowed rounded-full bg-slate-200 px-4 py-1.5 text-xs font-semibold text-slate-500"
+                            >
+                              Terisi
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -465,7 +524,7 @@ export function KoleksiKamar({
                         className={`relative z-10 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                           kamar.status === "Tersedia"
                             ? "bg-white/95 text-emerald-700"
-                            : "bg-white/95 text-slate-700"
+                            : "bg-[#FBEAE8]/95 text-[#B33A3A]"
                         }`}
                       >
                         ● {kamar.status}
@@ -496,16 +555,22 @@ export function KoleksiKamar({
                             {satuanHarga}
                           </span>
                         </p>
-                        <Link
-                          href={`/kamar/${kamar.slug}`}
-                          className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                            kamar.status === "Tersedia"
-                              ? "bg-[#0D1E2B] text-white hover:bg-[#1a3346]"
-                              : "border border-slate-300 text-slate-700 hover:bg-slate-100"
-                          }`}
-                        >
-                          {kamar.status === "Tersedia" ? "Pesan" : "Detail"}
-                        </Link>
+                        {kamar.status === "Tersedia" ? (
+                          <Link
+                            href={`/kamar/${kamar.slug}`}
+                            className="shrink-0 rounded-full bg-[#0D1E2B] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1a3346]"
+                          >
+                            Pesan
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled
+                            className="shrink-0 cursor-not-allowed rounded-full bg-slate-200 px-4 py-1.5 text-xs font-semibold text-slate-500"
+                          >
+                            Terisi
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -567,18 +632,18 @@ export function KoleksiKamar({
 
           {/* ==================== CAROUSEL GELAP: KAMAR DISKON SPESIAL ==================== */}
           {kamarDiskon.length > 0 && (
-            <div className="mt-10 rounded-3xl bg-[#0D1E2B] p-4 shadow-lg sm:mt-12 sm:p-6">
+            <div className="mt-8 rounded-2xl bg-[#0D1E2B] p-3.5 shadow-lg sm:mt-12 sm:rounded-3xl sm:p-6">
               {/* Header Container Gelap */}
-              <div className="mb-4 flex items-center justify-between gap-3 sm:mb-5">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E9B97C] text-[#0D1E2B]">
-                    <Tag className="h-4 w-4" />
+              <div className="mb-3 flex items-center justify-between gap-2 sm:mb-5 sm:gap-3">
+                <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E9B97C] text-[#0D1E2B] sm:h-10 sm:w-10">
+                    <Tag className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </div>
-                  <div>
-                    <span className="inline-block rounded-full bg-[#E9B97C] px-2.5 py-0.5 text-[10px] font-bold text-[#0D1E2B]">
+                  <div className="min-w-0">
+                    <span className="inline-block rounded-full bg-[#E9B97C] px-2 py-0.5 text-[9px] font-bold text-[#0D1E2B] sm:px-2.5 sm:text-[10px]">
                       Promo Terbatas
                     </span>
-                    <h3 className="mt-1 font-serif text-base font-bold text-white sm:text-xl">
+                    <h3 className="mt-0.5 truncate font-serif text-sm font-bold text-white sm:mt-1 sm:text-xl">
                       <span className="sm:hidden">Kamar Diskon Spesial</span>
                       <span className="hidden sm:inline">
                         Kamar Diskon Spesial — Geser &amp; Klaim Hematnya
@@ -588,22 +653,22 @@ export function KoleksiKamar({
                 </div>
 
                 {/* Tombol Panah Geser */}
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                   <button
                     type="button"
                     onClick={() => geserSlider("kiri")}
-                    className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 sm:h-9 sm:w-9"
                     aria-label="Geser kiri"
                   >
-                    <ArrowLeft className="h-4 w-4" />
+                    <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => geserSlider("kanan")}
-                    className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E9B97C] text-[#0D1E2B] transition hover:bg-[#dfb070]"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E9B97C] text-[#0D1E2B] transition hover:bg-[#dfb070] sm:h-9 sm:w-9"
                     aria-label="Geser kanan"
                   >
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </button>
                 </div>
               </div>
@@ -611,59 +676,83 @@ export function KoleksiKamar({
               {/* Track Slider Horizontal */}
               <div
                 ref={sliderRef}
-                className="flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-1 scrollbar-none sm:gap-4"
+                onMouseEnter={() => setIsHoverPromo(true)}
+                onMouseLeave={() => setIsHoverPromo(false)}
+                onTouchStart={() => setIsHoverPromo(true)}
+                onTouchEnd={() => setIsHoverPromo(false)}
+                className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 scrollbar-none sm:gap-4"
               >
                 {kamarDiskon.map((kamar) => (
                   <div
                     key={`promo-${kamar.id}`}
-                    className="w-[74vw] max-w-[290px] shrink-0 snap-start overflow-hidden rounded-2xl bg-white shadow-sm sm:w-[290px]"
+                    className="w-[225px] shrink-0 snap-start overflow-hidden rounded-2xl bg-white shadow-sm sm:w-[290px]"
                   >
-                    <div className="relative h-36 bg-slate-200 sm:h-40">
+                    <div className="relative h-28 bg-slate-200 sm:h-40">
                       {kamar.image && (
                         <Image
                           src={kamar.image}
                           alt={kamar.name}
                           fill
-                          sizes="290px"
+                          sizes="(max-width: 640px) 225px, 290px"
                           className="object-cover"
                         />
                       )}
-                      <span className="absolute left-2.5 top-2.5 rounded-full bg-[#E9B97C] px-2.5 py-0.5 text-[10px] font-bold text-[#0D1E2B] shadow-xs">
+                      <span className="absolute left-2 top-2 rounded-full bg-[#E9B97C] px-2 py-0.5 text-[9px] font-bold text-[#0D1E2B] shadow-xs sm:left-2.5 sm:top-2.5 sm:px-2.5 sm:text-[10px]">
                         DISKON {kamar.maksDiskon}%
                       </span>
-                      <span className="absolute right-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-semibold text-[#0D1E2B] shadow-xs">
-                        {kamar.labelDurasi}
+                      <span
+                        className={`absolute right-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-semibold shadow-xs sm:right-2.5 sm:top-2.5 sm:px-2.5 sm:text-[10px] ${
+                          kamar.status === "Tersedia"
+                            ? "bg-white/95 text-[#0D1E2B]"
+                            : "bg-[#B33A3A] text-white"
+                        }`}
+                      >
+                        {kamar.status === "Tersedia"
+                          ? kamar.labelDurasi
+                          : "Terisi"}
                       </span>
                     </div>
 
-                    <div className="p-3.5 sm:p-4">
-                      <h4 className="truncate font-serif text-base font-bold text-[#0D1E2B]">
+                    <div className="p-3 sm:p-4">
+                      <h4 className="truncate font-serif text-sm font-bold text-[#0D1E2B] sm:text-base">
                         {kamar.name}
                       </h4>
-                      <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                      <p className="mt-0.5 line-clamp-1 text-[10px] text-slate-500 sm:text-[11px]">
                         {kamar.description || kamar.info}
                       </p>
 
-                      <div className="mt-3 flex items-end justify-between gap-2 border-t border-slate-100 pt-2.5">
+                      <div className="mt-2.5 flex items-end justify-between gap-2 border-t border-slate-100 pt-2 sm:mt-3 sm:pt-2.5">
                         <div className="min-w-0">
-                          <p className="text-[10px] text-slate-400 line-through">
+                          <p className="text-[9px] text-slate-400 line-through sm:text-[10px]">
                             {formatRupiah(kamar.hargaAsli)}
                           </p>
-                          <p className="whitespace-nowrap text-sm font-bold text-[#0D1E2B]">
+                          <p className="whitespace-nowrap text-xs font-bold text-[#0D1E2B] sm:text-sm">
                             {formatRupiah(kamar.hargaDiskon)}
-                            <span className="ml-0.5 text-[10px] font-normal text-slate-500">
-                              {satuanHarga}
+                            <span className="ml-0.5 text-[9px] font-normal text-slate-500 sm:text-[10px]">
+                              /bln
                             </span>
                           </p>
                         </div>
 
-                        <Link
-                          href={`/kamar/${kamar.slug}`}
-                          className="shrink-0 rounded-full bg-[#0D1E2B] px-3.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#193042]"
-                        >
-                          <span className="sm:hidden">Ambil</span>
-                          <span className="hidden sm:inline">Ambil Promo</span>
-                        </Link>
+                        {kamar.status === "Tersedia" ? (
+                          <Link
+                            href={`/kamar/${kamar.slug}`}
+                            className="shrink-0 rounded-full bg-[#0D1E2B] px-3 py-1 text-[10px] font-semibold text-white transition hover:bg-[#193042] sm:px-3.5 sm:py-1.5 sm:text-[11px]"
+                          >
+                            <span className="sm:hidden">Ambil</span>
+                            <span className="hidden sm:inline">
+                              Ambil Promo
+                            </span>
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled
+                            className="shrink-0 cursor-not-allowed rounded-full bg-slate-200 px-3 py-1 text-[10px] font-semibold text-slate-500 sm:px-3.5 sm:py-1.5 sm:text-[11px]"
+                          >
+                            Terisi
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>

@@ -27,27 +27,36 @@ export default function HalamanBeranda() {
   const [pengaturan, setPengaturan] =
     useState<PengaturanBeranda>(PENGATURAN_KOSONG);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
+    let aktif = true;
+
     const fetchData = async () => {
       try {
-        const [{ data: dataKamar }, { data: dataPengaturan }] =
-          await Promise.all([
-            supabase
-              .from("kamar")
-              .select("id, nama, info, harga, status, foto, fasilitas")
-              .order("nama", { ascending: true }),
-            supabase
-              .from("pengaturan")
-              .select(
-                "nama_properti, whatsapp, alamat, judul_hero, subjudul_hero"
-              )
-              .limit(1)
-              .maybeSingle(),
-          ]);
+        const [resKamar, resPengaturan] = await Promise.all([
+          supabase
+            .from("kamar")
+            .select(
+              "id, nama, info, deskripsi, harga, deposit, diskon_3_bulan, diskon_6_bulan, diskon_12_bulan, status, foto, fasilitas"
+            )
+            .order("nama", { ascending: true }),
+          supabase
+            .from("pengaturan")
+            .select(
+              "nama_properti, whatsapp, alamat, judul_hero, subjudul_hero"
+            )
+            .limit(1)
+            .maybeSingle(),
+        ]);
 
-        if (dataKamar) {
-          const mapped: KamarBeranda[] = dataKamar.map((row) => {
+        if (!aktif) return;
+
+        if (resKamar.error) {
+          console.error("Error fetch kamar:", resKamar.error);
+          setErrorMsg(resKamar.error.message || "Gagal memuat data kamar.");
+        } else if (Array.isArray(resKamar.data)) {
+          const mapped: KamarBeranda[] = resKamar.data.map((row) => {
             const hargaBulan = Number(row.harga) || 0;
             const infoText = String(row.info || "");
             const matchLantai = infoText.match(/lantai\s*(\d+)/i);
@@ -65,30 +74,49 @@ export default function HalamanBeranda() {
               areaSqm: 0,
               pricePerMonth: hargaBulan,
               pricePerYear: hargaBulan * 12,
+              deposit: Number(row.deposit) || 0,
+              diskon_3_bulan: Number(row.diskon_3_bulan) || 0,
+              diskon_6_bulan: Number(row.diskon_6_bulan) || 0,
+              diskon_12_bulan: Number(row.diskon_12_bulan) || 0,
               status: row.status === "Terisi" ? "Terisi" : "Tersedia",
               image: String(row.foto || ""),
-              description: facilities.join(" • "),
+              description:
+                String(row.deskripsi || "").trim() || facilities.join(" • "),
               facilities,
             };
           });
           setRooms(mapped);
         }
 
-        if (dataPengaturan) {
+        if (resPengaturan.error) {
+          console.error("Error fetch pengaturan:", resPengaturan.error);
+        } else if (resPengaturan.data) {
           setPengaturan({
-            namaProperti: dataPengaturan.nama_properti || "Rakky Griyo Asri",
-            whatsapp: dataPengaturan.whatsapp || "",
-            alamat: dataPengaturan.alamat || "",
-            judulHero: dataPengaturan.judul_hero || "",
-            subjudulHero: dataPengaturan.subjudul_hero || "",
+            namaProperti:
+              resPengaturan.data.nama_properti || "Rakky Griyo Asri",
+            whatsapp: resPengaturan.data.whatsapp || "",
+            alamat: resPengaturan.data.alamat || "",
+            judulHero: resPengaturan.data.judul_hero || "",
+            subjudulHero: resPengaturan.data.subjudul_hero || "",
           });
         }
+      } catch (err) {
+        console.error("Fetch beranda gagal:", err);
+        if (aktif) {
+          setErrorMsg("Terjadi kesalahan koneksi saat memuat data.");
+        }
       } finally {
-        setLoading(false);
+        if (aktif) {
+          setLoading(false);
+        }
       }
     };
 
     fetchData();
+
+    return () => {
+      aktif = false;
+    };
   }, []);
 
   const jumlahTersedia = rooms.filter((r) => r.status === "Tersedia").length;
@@ -106,6 +134,14 @@ export default function HalamanBeranda() {
         onChangeDurasi={setDurasiSewa}
         onChangeSkema={setSkemaSewa}
       />
+
+      {errorMsg && (
+        <div className="mx-auto mt-6 max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="rounded-2xl border border-[#B33A3A]/20 bg-[#FBEAE8] px-4 py-3 text-xs font-medium text-[#B33A3A]">
+            {errorMsg}
+          </div>
+        </div>
+      )}
 
       <KoleksiKamar
         rooms={rooms}

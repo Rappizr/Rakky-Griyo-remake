@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Users,
   UserPlus,
@@ -13,27 +13,45 @@ import {
   Check,
   KeyRound,
 } from "lucide-react";
-import { AdminSidebar } from "@/app/admin/AdminSidebar";
 import { supabase } from "@/lib/supabase";
+import { useAdmin } from "@/components/admin/AdminContext";
 import {
   FilterTab,
+  MetodeBayarPesanan,
   Pesanan,
+  StatusPesanan,
+  formatNomorWa,
   formatRupiah,
   generatePin,
 } from "@/components/admin/pesanan/types";
 import { ModalFormPesanan } from "@/components/admin/pesanan/ModalFormPesanan";
 import { ModalPinPesanan } from "@/components/admin/pesanan/ModalPinPesanan";
 import { ModalHapusPesanan } from "@/components/admin/pesanan/ModalHapusPesanan";
+import { ModalVerifikasiPesanan } from "@/components/admin/pesanan/ModalVerifikasiPesanan";
+
+function mapStatusPesanan(raw: unknown): StatusPesanan {
+  if (raw === "Aktif") return "Aktif";
+  if (raw === "Ditolak") return "Ditolak";
+  return "Perlu Verifikasi";
+}
+
+function mapMetodeBayar(raw: unknown): MetodeBayarPesanan | undefined {
+  if (raw === "qris") return "qris";
+  if (raw === "cash") return "cash";
+  if (raw === "transfer") return "transfer";
+  return undefined;
+}
 
 export default function AdminPesananPage() {
-  const [sidebarTerbuka, setSidebarTerbuka] = useState(false);
-  const [data, setData] = useState<Pesanan[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { pesananList: data, setPesananList: setData } = useAdmin();
   const [filterTab, setFilterTab] = useState<FilterTab>("semua");
   const [cari, setCari] = useState("");
 
   const [modeForm, setModeForm] = useState<"tambah" | "edit" | null>(null);
   const [pesananEdit, setPesananEdit] = useState<Pesanan | null>(null);
+  const [pesananVerifikasi, setPesananVerifikasi] = useState<Pesanan | null>(
+    null
+  );
   const [pesananPin, setPesananPin] = useState<Pesanan | null>(null);
   const [pesananHapus, setPesananHapus] = useState<Pesanan | null>(null);
   const [pesanNotif, setPesanNotif] = useState("");
@@ -51,38 +69,6 @@ export default function AdminPesananPage() {
     setTimeout(() => setPesanError(""), 3500);
   };
 
-  // Ambil data pesanan dari Supabase saat halaman dibuka
-  useEffect(() => {
-    const fetchPesanan = async () => {
-      setLoading(true);
-      const { data: rows, error } = await supabase
-        .from("pesanan")
-        .select("id, kode, penghuni, telepon, nama_kamar, periode, nominal, status, pin_login")
-        .order("id", { ascending: false });
-
-      if (error) {
-        tampilkanError("Gagal memuat data pesanan dari database.");
-      } else if (rows) {
-        setData(
-          rows.map((row) => ({
-            id: String(row.id),
-            kode: String(row.kode || "-"),
-            penghuni: String(row.penghuni || "-"),
-            telepon: String(row.telepon || "-"),
-            kamar: String(row.nama_kamar || "-"),
-            periode: String(row.periode || "-"),
-            nominal: Number(row.nominal) || 0,
-            status: row.status === "Aktif" ? "Aktif" : "Perlu Verifikasi",
-            pin: String(row.pin_login || ""),
-          }))
-        );
-      }
-      setLoading(false);
-    };
-
-    fetchPesanan();
-  }, []);
-
   const jumlahVerifikasi = useMemo(
     () => data.filter((d) => d.status === "Perlu Verifikasi").length,
     [data]
@@ -91,13 +77,18 @@ export default function AdminPesananPage() {
     () => data.filter((d) => d.status === "Aktif").length,
     [data]
   );
+  const jumlahDitolak = useMemo(
+    () => data.filter((d) => d.status === "Ditolak").length,
+    [data]
+  );
 
   const dataTersaring = useMemo(() => {
     return data.filter((item) => {
       const cocokTab =
         filterTab === "semua" ||
         (filterTab === "verifikasi" && item.status === "Perlu Verifikasi") ||
-        (filterTab === "aktif" && item.status === "Aktif");
+        (filterTab === "aktif" && item.status === "Aktif") ||
+        (filterTab === "ditolak" && item.status === "Ditolak");
       const q = cari.toLowerCase().trim();
       const cocokCari =
         !q ||
@@ -127,7 +118,12 @@ export default function AdminPesananPage() {
     payload: Omit<Pesanan, "id" | "kode">,
     editId?: string
   ) => {
+    const pinFinal =
+      payload.status === "Aktif" ? payload.pin || generatePin() : null;
+
     if (editId) {
+      const targetLama = data.find((item) => item.id === editId);
+
       const { error } = await supabase
         .from("pesanan")
         .update({
@@ -137,7 +133,8 @@ export default function AdminPesananPage() {
           periode: payload.periode,
           nominal: payload.nominal,
           status: payload.status,
-          pin_login: payload.pin,
+          pin_login: pinFinal,
+          metode_pembayaran: payload.metodePembayaran ?? null,
         })
         .eq("id", editId);
 
@@ -146,9 +143,25 @@ export default function AdminPesananPage() {
         return;
       }
 
+      if (targetLama?.kamarId) {
+        if (payload.status === "Aktif") {
+          await supabase
+            .from("kamar")
+            .update({ status: "Terisi" })
+            .eq("id", targetLama.kamarId);
+        } else if (targetLama.status === "Aktif") {
+          await supabase
+            .from("kamar")
+            .update({ status: "Tersedia" })
+            .eq("id", targetLama.kamarId);
+        }
+      }
+
       setData((prev) =>
         prev.map((item) =>
-          item.id === editId ? { ...item, ...payload } : item
+          item.id === editId
+            ? { ...item, ...payload, pin: pinFinal ?? "" }
+            : item
         )
       );
       tampilkanNotif("Data pesanan berhasil diperbarui.");
@@ -167,9 +180,12 @@ export default function AdminPesananPage() {
           nominal: payload.nominal,
           deposit: 500000,
           status: payload.status,
-          pin_login: payload.pin,
+          pin_login: pinFinal,
+          metode_pembayaran: payload.metodePembayaran ?? null,
         })
-        .select("id, kode, penghuni, telepon, nama_kamar, periode, nominal, status, pin_login")
+        .select(
+          "id, kode, penghuni, telepon, kamar_id, nama_kamar, periode, nominal, status, pin_login, metode_pembayaran, bukti_url"
+        )
         .single();
 
       if (error || !inserted) {
@@ -182,22 +198,34 @@ export default function AdminPesananPage() {
         kode: String(inserted.kode || kodeAcak),
         penghuni: String(inserted.penghuni || payload.penghuni),
         telepon: String(inserted.telepon || payload.telepon),
+        kamarId: inserted.kamar_id ? String(inserted.kamar_id) : null,
         kamar: String(inserted.nama_kamar || payload.kamar),
         periode: String(inserted.periode || payload.periode),
         nominal: Number(inserted.nominal) || 0,
-        status: inserted.status === "Aktif" ? "Aktif" : "Perlu Verifikasi",
-        pin: String(inserted.pin_login || payload.pin),
+        status: mapStatusPesanan(inserted.status),
+        pin: String(inserted.pin_login || ""),
+        metodePembayaran: mapMetodeBayar(inserted.metode_pembayaran),
+        buktiPembayaran: inserted.bukti_url ? String(inserted.bukti_url) : null,
       };
       setData((prev) => [pesananBaru, ...prev]);
-      tampilkanNotif(`Pesanan baru ditambahkan. PIN Login: ${pesananBaru.pin}`);
+      tampilkanNotif(
+        pesananBaru.pin
+          ? `Pesanan baru ditambahkan. PIN Login: ${pesananBaru.pin}`
+          : "Pesanan baru ditambahkan."
+      );
     }
     tutupForm();
   };
 
   const toggleVerifikasi = async (id: string) => {
+    const target = data.find((item) => item.id === id);
+    if (!target) return;
+
+    const pinFinal = target.pin || generatePin();
+
     const { error } = await supabase
       .from("pesanan")
-      .update({ status: "Aktif" })
+      .update({ status: "Aktif", pin_login: pinFinal })
       .eq("id", id);
 
     if (error) {
@@ -205,15 +233,87 @@ export default function AdminPesananPage() {
       return;
     }
 
+    if (target.kamarId) {
+      await supabase
+        .from("kamar")
+        .update({ status: "Terisi" })
+        .eq("id", target.kamarId);
+    }
+
     setData((prev) =>
       prev.map((item) =>
-        item.id === id ? { ...item, status: "Aktif" } : item
+        item.id === id ? { ...item, status: "Aktif", pin: pinFinal } : item
       )
     );
-    tampilkanNotif("Pesanan berhasil diverifikasi & diaktifkan.");
+    setPesananVerifikasi(null);
+    tampilkanNotif(`Pesanan diterima! PIN dibuat: ${pinFinal}`);
+
+    const pesanWa =
+      `Halo *${target.penghuni}*,\n\n` +
+      `Selamat! Pengajuan sewa kamar Anda di *Rakky Griyo Asri* telah *DITERIMA & AKTIF*.\n\n` +
+      `*Detail Pesanan*\n` +
+      `• Kode Booking: ${target.kode}\n` +
+      `• Kamar: ${target.kamar}\n` +
+      `• Periode: ${target.periode}\n` +
+      `• Total: ${formatRupiah(target.nominal)}\n\n` +
+      `*Akses Halaman Cek Pesanan*\n` +
+      `• Login dengan: *No. WhatsApp / Kode Booking / Email*\n` +
+      `• PIN Login: *${pinFinal}*\n\n` +
+      `Simpan pesan ini baik-baik ya. Jika ada kendala atau pertanyaan, silakan balas chat ini. Terima kasih!`;
+
+    window.open(
+      `https://wa.me/${formatNomorWa(target.telepon)}?text=${encodeURIComponent(pesanWa)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  };
+
+  const tolakPesanan = async (id: string) => {
+    const target = data.find((item) => item.id === id);
+    if (!target) return;
+
+    const { error } = await supabase
+      .from("pesanan")
+      .update({ status: "Ditolak", pin_login: null })
+      .eq("id", id);
+
+    if (error) {
+      tampilkanError("Gagal menolak pesanan di database.");
+      return;
+    }
+
+    if (target.kamarId && target.status === "Aktif") {
+      await supabase
+        .from("kamar")
+        .update({ status: "Tersedia" })
+        .eq("id", target.kamarId);
+    }
+
+    setData((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, status: "Ditolak", pin: "" } : item
+      )
+    );
+    setPesananVerifikasi(null);
+    tampilkanNotif("Pesanan telah ditolak.");
+
+    const pesanWa =
+      `Halo *${target.penghuni}*,\n\n` +
+      `Mohon maaf, pengajuan sewa kamar Anda di *Rakky Griyo Asri* belum dapat kami terima (*DITOLAK*).\n\n` +
+      `Kode Booking: ${target.kode}\n` +
+      `Kamar: ${target.kamar}\n` +
+      `Periode: ${target.periode}\n\n` +
+      `Silakan hubungi kami kembali jika ingin konfirmasi ulang atau mengirim bukti pembayaran yang valid. Terima kasih.`;
+
+    window.open(
+      `https://wa.me/${formatNomorWa(target.telepon)}?text=${encodeURIComponent(pesanWa)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
   };
 
   const konfirmasiHapus = async (id: string) => {
+    const target = data.find((item) => item.id === id);
     const { error } = await supabase.from("pesanan").delete().eq("id", id);
 
     if (error) {
@@ -221,9 +321,17 @@ export default function AdminPesananPage() {
       return;
     }
 
+    if (target?.kamarId && target.status === "Aktif") {
+      await supabase
+        .from("kamar")
+        .update({ status: "Tersedia" })
+        .eq("id", target.kamarId);
+    }
+
     setData((prev) => prev.filter((item) => item.id !== id));
     setPesananHapus(null);
     if (pesananEdit?.id === id) tutupForm();
+    if (pesananVerifikasi?.id === id) setPesananVerifikasi(null);
     tampilkanNotif("Pesanan berhasil dihapus.");
   };
 
@@ -249,13 +357,7 @@ export default function AdminPesananPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F5F2EC] text-[#0D1E2B]">
-      <AdminSidebar
-        terbuka={sidebarTerbuka}
-        onTutup={() => setSidebarTerbuka(false)}
-        jumlahVerifikasi={jumlahVerifikasi}
-      />
-
+    <>
       <main className="min-w-0 flex-1 px-4 pb-24 pt-4 sm:px-6 lg:px-8 lg:py-8">
         {/* Header Mobile */}
         <div className="flex items-center justify-between border-b border-[#0D1E2B]/8 pb-3 lg:hidden">
@@ -289,7 +391,7 @@ export default function AdminPesananPage() {
             </h1>
             <p className="mt-1 text-xs text-[#0D1E2B]/65">
               Verifikasi bukti transfer, perpanjang sewa, kelola PIN login, atau
-              batalkan pesanan.
+              tolak pesanan.
             </p>
           </div>
 
@@ -377,7 +479,7 @@ export default function AdminPesananPage() {
             />
           </div>
 
-          <div className="flex w-fit items-center gap-1 rounded-full bg-[#EFECE6] p-1 text-[11px] font-semibold">
+          <div className="flex w-fit flex-wrap items-center gap-1 rounded-full bg-[#EFECE6] p-1 text-[11px] font-semibold">
             <button
               type="button"
               onClick={() => setFilterTab("semua")}
@@ -411,16 +513,23 @@ export default function AdminPesananPage() {
             >
               Aktif ({jumlahAktif})
             </button>
+            <button
+              type="button"
+              onClick={() => setFilterTab("ditolak")}
+              className={`rounded-full px-3.5 py-1.5 transition ${
+                filterTab === "ditolak"
+                  ? "bg-[#B33A3A] text-white"
+                  : "text-[#0D1E2B]/65"
+              }`}
+            >
+              Ditolak ({jumlahDitolak})
+            </button>
           </div>
         </div>
 
         {/* DAFTAR KARTU MOBILE (< lg) */}
         <div className="mt-4 space-y-3 lg:hidden">
-          {loading ? (
-            <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-8 text-center text-xs text-[#0D1E2B]/60">
-              Memuat data pesanan...
-            </div>
-          ) : dataTersaring.length === 0 ? (
+          {dataTersaring.length === 0 ? (
             <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-8 text-center text-xs text-[#0D1E2B]/60">
               {data.length === 0
                 ? "Belum ada data pesanan. Klik Catat untuk menambahkan."
@@ -433,6 +542,8 @@ export default function AdminPesananPage() {
                 className={`rounded-3xl border bg-[#FAF8F4] p-4 shadow-xs ${
                   item.status === "Perlu Verifikasi"
                     ? "border-[#D4A373]/40"
+                    : item.status === "Ditolak"
+                    ? "border-[#B33A3A]/25"
                     : "border-[#0D1E2B]/8"
                 }`}
               >
@@ -445,12 +556,14 @@ export default function AdminPesananPage() {
                       className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                         item.status === "Perlu Verifikasi"
                           ? "bg-[#F8EBD8] text-[#9A6A2C]"
+                          : item.status === "Ditolak"
+                          ? "bg-[#FBEAE8] text-[#B33A3A]"
                           : "bg-[#D9F2E2] text-[#1C6E4B]"
                       }`}
                     >
                       {item.status === "Perlu Verifikasi"
                         ? "Verifikasi"
-                        : "Aktif"}
+                        : item.status}
                     </span>
                   </div>
                   <p className="text-xs font-bold text-[#0D1E2B]">
@@ -470,17 +583,10 @@ export default function AdminPesananPage() {
                     <>
                       <button
                         type="button"
-                        onClick={() => toggleVerifikasi(item.id)}
+                        onClick={() => setPesananVerifikasi(item)}
                         className="flex-1 rounded-full bg-[#0D1E2B] py-2 text-xs font-semibold text-white"
                       >
                         Cek Bukti
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPesananPin(item)}
-                        className="rounded-full bg-[#F8EBD8] px-3.5 py-2 text-xs font-semibold text-[#9A6A2C]"
-                      >
-                        PIN
                       </button>
                       <button
                         type="button"
@@ -499,24 +605,30 @@ export default function AdminPesananPage() {
                     </>
                   ) : (
                     <>
-                      <button
-                        type="button"
-                        onClick={() => setPesananPin(item)}
-                        className="flex-1 rounded-full bg-[#F8EBD8] py-2 text-xs font-semibold text-[#9A6A2C]"
-                      >
-                        PIN Login
-                      </button>
+                      {item.status === "Aktif" && (
+                        <button
+                          type="button"
+                          onClick={() => setPesananPin(item)}
+                          className="flex-1 rounded-full bg-[#F8EBD8] py-2 text-xs font-semibold text-[#9A6A2C]"
+                        >
+                          PIN Login
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => bukaFormEdit(item)}
-                        className="rounded-full border border-[#0D1E2B]/15 bg-white px-4 py-2 text-xs font-semibold text-[#0D1E2B]"
+                        className={`rounded-full border border-[#0D1E2B]/15 bg-white px-4 py-2 text-xs font-semibold text-[#0D1E2B] ${
+                          item.status === "Ditolak" ? "flex-1" : ""
+                        }`}
                       >
                         Edit
                       </button>
                       <button
                         type="button"
                         onClick={() => setPesananHapus(item)}
-                        className="rounded-full bg-[#FBEAE8] px-4 py-2 text-xs font-semibold text-[#B33A3A]"
+                        className={`rounded-full bg-[#FBEAE8] px-4 py-2 text-xs font-semibold text-[#B33A3A] ${
+                          item.status === "Ditolak" ? "flex-1" : ""
+                        }`}
                       >
                         Hapus
                       </button>
@@ -530,11 +642,7 @@ export default function AdminPesananPage() {
 
         {/* TABEL DESKTOP (lg:) */}
         <section className="mt-5 hidden rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-6 shadow-xs lg:block">
-          {loading ? (
-            <div className="p-8 text-center text-xs text-[#0D1E2B]/60">
-              Memuat data pesanan...
-            </div>
-          ) : dataTersaring.length === 0 ? (
+          {dataTersaring.length === 0 ? (
             <div className="p-8 text-center text-xs text-[#0D1E2B]/60">
               {data.length === 0
                 ? "Belum ada data pesanan. Klik Catat Pesanan Baru untuk menambahkan."
@@ -578,14 +686,14 @@ export default function AdminPesananPage() {
                       </td>
                       <td className="px-4 py-3.5">
                         {item.status === "Perlu Verifikasi" ? (
-                          <button
-                            type="button"
-                            onClick={() => toggleVerifikasi(item.id)}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-[#F8EBD8] px-3 py-1 text-[11px] font-semibold text-[#9A6A2C] hover:bg-[#f2dec0]"
-                          >
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F8EBD8] px-3 py-1 text-[11px] font-semibold text-[#9A6A2C]">
                             <ReceiptText className="h-3.5 w-3.5" />
                             Verifikasi
-                          </button>
+                          </span>
+                        ) : item.status === "Ditolak" ? (
+                          <span className="inline-block rounded-full bg-[#FBEAE8] px-3 py-1 text-[11px] font-semibold text-[#B33A3A]">
+                            Ditolak
+                          </span>
                         ) : (
                           <span className="inline-block rounded-full bg-[#D9F2E2] px-3 py-1 text-[11px] font-semibold text-[#1C6E4B]">
                             Aktif
@@ -594,15 +702,26 @@ export default function AdminPesananPage() {
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setPesananPin(item)}
-                            title="Lihat PIN Login"
-                            aria-label="Lihat PIN Login"
-                            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F8EBD8] text-[#9A6A2C] hover:bg-[#f2dec0]"
-                          >
-                            <KeyRound className="h-3.5 w-3.5" />
-                          </button>
+                          {item.status === "Perlu Verifikasi" && (
+                            <button
+                              type="button"
+                              onClick={() => setPesananVerifikasi(item)}
+                              className="rounded-full bg-[#0D1E2B] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#193042]"
+                            >
+                              Cek Bukti
+                            </button>
+                          )}
+                          {item.status === "Aktif" && (
+                            <button
+                              type="button"
+                              onClick={() => setPesananPin(item)}
+                              title="Lihat PIN Login"
+                              aria-label="Lihat PIN Login"
+                              className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F8EBD8] text-[#9A6A2C] hover:bg-[#f2dec0]"
+                            >
+                              <KeyRound className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => bukaFormEdit(item)}
@@ -639,6 +758,15 @@ export default function AdminPesananPage() {
         />
       )}
 
+      {pesananVerifikasi && (
+        <ModalVerifikasiPesanan
+          pesanan={pesananVerifikasi}
+          onTerima={toggleVerifikasi}
+          onTolak={tolakPesanan}
+          onTutup={() => setPesananVerifikasi(null)}
+        />
+      )}
+
       {pesananPin && (
         <ModalPinPesanan
           pesanan={pesananPin}
@@ -654,6 +782,6 @@ export default function AdminPesananPage() {
           onKonfirmasi={konfirmasiHapus}
         />
       )}
-    </div>
+    </>
   );
 }

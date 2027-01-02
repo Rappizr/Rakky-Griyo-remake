@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, UserPlus, ArrowUpRight, Check } from "lucide-react";
-import { AdminSidebar } from "@/app/admin/AdminSidebar";
 import { supabase } from "@/lib/supabase";
+import { useAdmin } from "@/components/admin/AdminContext";
 import {
   FilterTab,
   Pesanan,
@@ -15,19 +15,9 @@ import { DashboardStats } from "@/components/admin/dashboard/DashboardStats";
 import { DashboardChart } from "@/components/admin/dashboard/DashboardChart";
 import { DashboardPesananTable } from "@/components/admin/dashboard/DashboardPesananTable";
 
-const STATS_KOSONG: StatistikDashboard = {
-  totalKamar: 0,
-  kamarTerisi: 0,
-  kamarKosong: 0,
-  pendapatanBulanIni: 0,
-};
-
 export default function AdminDashboardPage() {
-  const [sidebarTerbuka, setSidebarTerbuka] = useState(false);
-  const [stats, setStats] = useState<StatistikDashboard>(STATS_KOSONG);
-  const [daftarPesanan, setDaftarPesanan] = useState<Pesanan[]>([]);
+  const { kamarList, pesananList, setPesananList, transaksiList } = useAdmin();
   const [filterTab, setFilterTab] = useState<FilterTab>("semua");
-  const [loading, setLoading] = useState(true);
   const [pesanNotif, setPesanNotif] = useState("");
   const [pesanError, setPesanError] = useState("");
 
@@ -43,80 +33,37 @@ export default function AdminDashboardPage() {
     setTimeout(() => setPesanError(""), 3500);
   };
 
-  useEffect(() => {
-    const fetchDashboard = async () => {
-      setLoading(true);
-      try {
-        const [
-          { data: dataKamar, error: errKamar },
-          { data: dataPesanan, error: errPesanan },
-          { data: dataKeuangan, error: errKeuangan },
-        ] = await Promise.all([
-          supabase.from("kamar").select("id, status"),
-          supabase
-            .from("pesanan")
-            .select("id, penghuni, telepon, nama_kamar, periode, nominal, status")
-            .order("id", { ascending: false }),
-          supabase
-            .from("transaksi_keuangan")
-            .select("nominal, jenis")
-            .eq("jenis", "Pemasukan"),
-        ]);
+  const stats: StatistikDashboard = useMemo(() => {
+    const totalKamar = kamarList.length;
+    const kamarTerisi = kamarList.filter((k) => k.status === "Terisi").length;
+    const kamarKosong = Math.max(0, totalKamar - kamarTerisi);
+    const pendapatanBulanIni = transaksiList
+      .filter((t) => t.jenis === "Pemasukan")
+      .reduce((acc, t) => acc + (Number(t.nominal) || 0), 0);
 
-        if (errKamar || errPesanan || errKeuangan) {
-          tampilkanError("Sebagian data gagal dimuat dari database.");
-        }
-
-        const totalKamar = dataKamar?.length ?? 0;
-        const kamarTerisi =
-          dataKamar?.filter((k) => k.status === "Terisi").length ?? 0;
-        const kamarKosong = Math.max(0, totalKamar - kamarTerisi);
-
-        const pendapatanBulanIni =
-          dataKeuangan?.reduce(
-            (acc, t) => acc + (Number(t.nominal) || 0),
-            0
-          ) ?? 0;
-
-        setStats({
-          totalKamar,
-          kamarTerisi,
-          kamarKosong,
-          pendapatanBulanIni,
-        });
-
-        if (dataPesanan) {
-          setDaftarPesanan(
-            dataPesanan.map((row) => {
-              const periodeStr = String(row.periode || "-");
-              const statusValid: StatusPesanan =
-                row.status === "Aktif"
-                  ? "Aktif"
-                  : row.status === "Ditolak"
-                    ? "Ditolak"
-                    : "Perlu Verifikasi";
-
-              return {
-                id: String(row.id),
-                penghuni: String(row.penghuni || "-"),
-                telepon: String(row.telepon || "-"),
-                kamar: String(row.nama_kamar || "-"),
-                periode: periodeStr,
-                periodeSingkat: periodeStr,
-                nominal: Number(row.nominal) || 0,
-                bukti: statusValid === "Perlu Verifikasi",
-                status: statusValid,
-              };
-            })
-          );
-        }
-      } finally {
-        setLoading(false);
-      }
+    return {
+      totalKamar,
+      kamarTerisi,
+      kamarKosong,
+      pendapatanBulanIni,
     };
+  }, [kamarList, transaksiList]);
 
-    fetchDashboard();
-  }, []);
+  const daftarPesanan: Pesanan[] = useMemo(
+    () =>
+      pesananList.map((row) => ({
+        id: row.id,
+        penghuni: row.penghuni,
+        telepon: row.telepon,
+        kamar: row.kamar,
+        periode: row.periode,
+        periodeSingkat: row.periode,
+        nominal: row.nominal,
+        bukti: row.status === "Perlu Verifikasi",
+        status: row.status,
+      })),
+    [pesananList]
+  );
 
   const pesananVerifikasi = useMemo(
     () => daftarPesanan.filter((p) => p.status === "Perlu Verifikasi"),
@@ -144,7 +91,7 @@ export default function AdminDashboardPage() {
       return;
     }
 
-    setDaftarPesanan((prev) =>
+    setPesananList((prev) =>
       prev.map((item) =>
         item.id === id ? { ...item, status: statusBaru } : item
       )
@@ -157,13 +104,7 @@ export default function AdminDashboardPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F5F2EC] text-[#0D1E2B]">
-      <AdminSidebar
-        terbuka={sidebarTerbuka}
-        onTutup={() => setSidebarTerbuka(false)}
-        jumlahVerifikasi={pesananVerifikasi.length}
-      />
-
+    <>
       {/* ==================== TAMPILAN MOBILE (< lg) ==================== */}
       <div className="flex min-h-screen w-full flex-col pb-24 lg:hidden">
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#0D1E2B]/8 bg-[#FAF8F4]/95 px-4 py-3 backdrop-blur-xs">
@@ -203,23 +144,15 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {loading ? (
-            <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-8 text-center text-xs text-[#0D1E2B]/60">
-              Memuat ringkasan dashboard...
-            </div>
-          ) : (
-            <>
-              <DashboardStats stats={stats} variant="mobile" />
-              <DashboardPesananTable
-                daftarPesanan={daftarPesanan}
-                pesananVerifikasi={pesananVerifikasi}
-                pesananTersaring={pesananTersaring}
-                filterTab={filterTab}
-                onFilterChange={setFilterTab}
-                onUbahStatus={ubahStatus}
-              />
-            </>
-          )}
+          <DashboardStats stats={stats} variant="mobile" />
+          <DashboardPesananTable
+            daftarPesanan={daftarPesanan}
+            pesananVerifikasi={pesananVerifikasi}
+            pesananTersaring={pesananTersaring}
+            filterTab={filterTab}
+            onFilterChange={setFilterTab}
+            onUbahStatus={ubahStatus}
+          />
         </div>
       </div>
 
@@ -266,25 +199,17 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {loading ? (
-          <div className="mt-6 rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-10 text-center text-xs text-[#0D1E2B]/60">
-            Memuat ringkasan operasional...
-          </div>
-        ) : (
-          <>
-            <DashboardStats stats={stats} variant="desktop" />
-            <DashboardChart />
-            <DashboardPesananTable
-              daftarPesanan={daftarPesanan}
-              pesananVerifikasi={pesananVerifikasi}
-              pesananTersaring={pesananTersaring}
-              filterTab={filterTab}
-              onFilterChange={setFilterTab}
-              onUbahStatus={ubahStatus}
-            />
-          </>
-        )}
+        <DashboardStats stats={stats} variant="desktop" />
+        <DashboardChart />
+        <DashboardPesananTable
+          daftarPesanan={daftarPesanan}
+          pesananVerifikasi={pesananVerifikasi}
+          pesananTersaring={pesananTersaring}
+          filterTab={filterTab}
+          onFilterChange={setFilterTab}
+          onUbahStatus={ubahStatus}
+        />
       </main>
-    </div>
+    </>
   );
 }

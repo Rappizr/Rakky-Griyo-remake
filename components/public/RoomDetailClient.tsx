@@ -108,20 +108,25 @@ export function RoomDetailClient() {
     const hargaBulanan = kamar?.harga ?? 0;
     const depositKamar = kamar?.deposit ?? 0;
 
+    const d3 = kamar?.diskon_3_bulan ?? 0;
+    const d6 = kamar?.diskon_6_bulan ?? 0;
+    const d12 = kamar?.diskon_12_bulan ?? 0;
+
+    // Logika Diskon Berjenjang (Fallback ke diskon durasi sebelumnya jika 0)
+    const efektif3 = d3;
+    const efektif6 = d6 > 0 ? d6 : efektif3;
+    const efektif12 = d12 > 0 ? d12 : efektif6;
+
     const diskonPersen =
       durasiAktif.bulan === 3
-        ? kamar?.diskon_3_bulan ?? 0
+        ? efektif3
         : durasiAktif.bulan === 6
-        ? kamar?.diskon_6_bulan ?? 0
+        ? efektif6
         : durasiAktif.bulan === 12
-        ? kamar?.diskon_12_bulan ?? 0
+        ? efektif12
         : 0;
 
-    const diskonMaks = Math.max(
-      kamar?.diskon_3_bulan ?? 0,
-      kamar?.diskon_6_bulan ?? 0,
-      kamar?.diskon_12_bulan ?? 0
-    );
+    const diskonMaks = Math.max(efektif3, efektif6, efektif12);
 
     const subtotalNormal = hargaBulanan * durasiAktif.bulan;
     const potongan = Math.round((subtotalNormal * diskonPersen) / 100);
@@ -231,6 +236,7 @@ export function RoomDetailClient() {
             durasiId={durasiId}
             tanggalMasuk={tanggalMasuk}
             checkoutLabel={kalkulasi.checkoutLabel}
+            diskonPersen={kalkulasi.diskonPersen}
             diskonMaks={kalkulasi.diskonMaks}
             onChangeDurasi={setDurasiId}
             onChangeTanggal={setTanggalMasuk}

@@ -1,24 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   LayoutGrid,
   BedDouble,
   Users,
   Wallet,
+  Wrench,
   Settings,
   ExternalLink,
   LogOut,
   X,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { useAdmin } from "@/components/admin/AdminContext";
 
 interface AdminSidebarProps {
   terbuka: boolean;
   onTutup: () => void;
   jumlahVerifikasi?: number;
+  jumlahLaporan?: number;
 }
 
 const MENU_ADMIN = [
@@ -29,9 +30,16 @@ const MENU_ADMIN = [
     mobileLabel: "Pesanan",
     href: "/admin/pesanan",
     icon: Users,
-    badge: true,
+    badgeKey: "verifikasi" as const,
   },
   { label: "Keuangan", mobileLabel: "Keuangan", href: "/admin/keuangan", icon: Wallet },
+  {
+    label: "Laporan",
+    mobileLabel: "Laporan",
+    href: "/admin/laporan",
+    icon: Wrench,
+    badgeKey: "laporan" as const,
+  },
   {
     label: "Pengaturan Kost",
     mobileLabel: "Setelan",
@@ -43,59 +51,20 @@ const MENU_ADMIN = [
 export function AdminSidebar({
   terbuka,
   onTutup,
-  jumlahVerifikasi = 2,
+  jumlahVerifikasi = 0,
+  jumlahLaporan = 0,
 }: AdminSidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const [terautentikasi, setTerautentikasi] = useState<boolean | null>(null);
+  const { logout } = useAdmin();
 
-  useEffect(() => {
-    let aktif = true;
-
-    const cekSesi = async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!aktif) return;
-
-      if (!data.session) {
-        setTerautentikasi(false);
-        router.replace("/admin/login");
-      } else {
-        setTerautentikasi(true);
-      }
-    };
-
-    cekSesi();
-
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        if (!session) {
-          setTerautentikasi(false);
-          router.replace("/admin/login");
-        } else {
-          setTerautentikasi(true);
-        }
-      }
-    );
-
-    return () => {
-      aktif = false;
-      listener.subscription.unsubscribe();
-    };
-  }, [router]);
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    router.replace("/admin/login");
+  const getBadge = (key?: "verifikasi" | "laporan") => {
+    if (key === "verifikasi") return jumlahVerifikasi;
+    if (key === "laporan") return jumlahLaporan;
+    return 0;
   };
-
-  // Jangan tampilkan sidebar saat sesi belum terkonfirmasi
-  if (terautentikasi === false) {
-    return null;
-  }
 
   return (
     <>
-      {/* Overlay Mobile (opsional jika drawer dibuka) */}
       {terbuka && (
         <div
           className="fixed inset-0 z-40 bg-black/50 lg:hidden"
@@ -109,7 +78,6 @@ export function AdminSidebar({
           terbuka ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        {/* Atas: Logo & Menu */}
         <div>
           <div className="flex items-center justify-between px-2">
             <div className="flex items-center gap-3">
@@ -147,6 +115,7 @@ export function AdminSidebar({
                 item.href === "/admin"
                   ? pathname === "/admin"
                   : pathname.startsWith(item.href);
+              const badgeCount = getBadge(item.badgeKey);
 
               return (
                 <Link
@@ -164,7 +133,7 @@ export function AdminSidebar({
                     {item.label}
                   </span>
 
-                  {item.badge && jumlahVerifikasi > 0 && (
+                  {badgeCount > 0 && (
                     <span
                       className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${
                         aktif
@@ -172,7 +141,7 @@ export function AdminSidebar({
                           : "bg-[#D4A373] text-[#0D1E2B]"
                       }`}
                     >
-                      {jumlahVerifikasi}
+                      {badgeCount}
                     </span>
                   )}
                 </Link>
@@ -181,7 +150,6 @@ export function AdminSidebar({
           </nav>
         </div>
 
-        {/* Bawah: Link Website Publik, Logout & Profil */}
         <div className="mt-6 space-y-3">
           <Link
             href="/"
@@ -193,7 +161,7 @@ export function AdminSidebar({
 
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={logout}
             className="flex w-full items-center justify-between rounded-full border border-red-400/30 px-4 py-2.5 text-xs font-medium text-red-200 transition hover:bg-red-500/15"
           >
             <span>Keluar</span>
@@ -212,14 +180,15 @@ export function AdminSidebar({
         </div>
       </aside>
 
-      {/* Bottom Navigation Bar (Otomatis Muncul di Semua Halaman Admin Mobile) */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#0D1E2B]/10 bg-[#FAF8F4]/95 px-2 py-2.5 backdrop-blur-xs lg:hidden">
+      {/* Bottom Navigation Bar Mobile (6 Menu) */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-[#0D1E2B]/10 bg-[#FAF8F4]/95 px-1 py-2.5 backdrop-blur-xs lg:hidden">
         {MENU_ADMIN.map((item) => {
           const Icon = item.icon;
           const aktif =
             item.href === "/admin"
               ? pathname === "/admin"
               : pathname.startsWith(item.href);
+          const badgeCount = getBadge(item.badgeKey);
 
           return (
             <Link
@@ -232,10 +201,10 @@ export function AdminSidebar({
               }`}
             >
               <Icon className="h-4.5 w-4.5" />
-              <span>{item.mobileLabel}</span>
-              {item.badge && jumlahVerifikasi > 0 && (
-                <span className="absolute right-3.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#D4A373] text-[9px] font-bold text-[#0D1E2B]">
-                  {jumlahVerifikasi}
+              <span className="truncate">{item.mobileLabel}</span>
+              {badgeCount > 0 && (
+                <span className="absolute right-2 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#D4A373] text-[9px] font-bold text-[#0D1E2B]">
+                  {badgeCount}
                 </span>
               )}
             </Link>

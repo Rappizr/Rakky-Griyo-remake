@@ -1,10 +1,15 @@
-export type MetodePembayaran = "va" | "qris" | "transfer";
+export type MetodePembayaran = "transfer" | "qris" | "cash";
 
 export interface KamarCheckout {
   id: string;
   nama: string;
   info: string;
   harga: number;
+  deposit: number;
+  status?: string;
+  diskon_3_bulan: number;
+  diskon_6_bulan: number;
+  diskon_12_bulan: number;
   foto: string;
 }
 
@@ -14,8 +19,6 @@ export interface PengaturanBayar {
   atasNama: string;
   catatanTransfer: string;
 }
-
-export const DEPOSIT_DEFAULT = 500000;
 
 export function formatRupiah(nominal: number) {
   return new Intl.NumberFormat("id-ID", {

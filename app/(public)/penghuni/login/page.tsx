@@ -53,10 +53,11 @@ export default function LoginPenghuniPage() {
 
     const idBersih = identifier.trim().replace(/[(),]/g, "");
     const kodeUpper = idBersih.toUpperCase();
+    const emailLower = idBersih.toLowerCase();
     const pinBersih = pin.trim();
 
     if (!idBersih) {
-      setError("Masukkan Nomor WhatsApp atau Kode Booking Anda.");
+      setError("Masukkan Nomor WhatsApp, Kode Booking, atau Email Anda.");
       return;
     }
 
@@ -70,8 +71,12 @@ export default function LoginPenghuniPage() {
     try {
       const { data, error: queryError } = await supabase
         .from("pesanan")
-        .select("id, kode, penghuni, telepon, nama_kamar, status, pin_login")
-        .or(`telepon.eq.${idBersih},kode.eq.${kodeUpper}`)
+        .select(
+          "id, kode, penghuni, telepon, email, nama_kamar, status, pin_login"
+        )
+        .or(
+          `telepon.eq.${idBersih},kode.eq.${kodeUpper},email.ilike.${emailLower}`
+        )
         .eq("pin_login", pinBersih)
         .maybeSingle();
 
@@ -81,7 +86,9 @@ export default function LoginPenghuniPage() {
       }
 
       if (!data) {
-        setError("Nomor WhatsApp / Kode Booking atau PIN tidak ditemukan.");
+        setError(
+          "No. WhatsApp / Kode Booking / Email atau PIN tidak ditemukan."
+        );
         return;
       }
 
@@ -140,7 +147,7 @@ export default function LoginPenghuniPage() {
               Masuk Akun Penghuni
             </h2>
             <p className="mt-1.5 text-xs text-[#0D1E2B]/65">
-              Gunakan Nomor WhatsApp atau Kode Booking terdaftar Anda.
+              Gunakan No. WhatsApp, Kode Booking, atau Email terdaftar Anda.
             </p>
 
             <LoginPenghuniForm

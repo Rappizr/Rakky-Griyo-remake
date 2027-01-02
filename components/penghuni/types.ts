@@ -4,6 +4,7 @@ export interface LaporanKendala {
   keterangan: string;
   tanggal: string;
   status: "Diproses" | "Selesai";
+  fotoUrl?: string;
 }
 
 export interface RiwayatPembayaran {
@@ -21,6 +22,7 @@ export interface PengumumanKost {
   judul: string;
   isi: string;
   tipe: "ac" | "paket" | "umum";
+  waktu?: string;
 }
 
 export interface ProfilPenghuni {

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Plus, Pencil, Trash2, Check } from "lucide-react";
-import { AdminSidebar } from "@/app/admin/AdminSidebar";
 import { supabase } from "@/lib/supabase";
+import { useAdmin } from "@/components/admin/AdminContext";
 import {
   FilterTab,
   Transaksi,
@@ -13,9 +13,8 @@ import { ModalFormTransaksi } from "@/components/admin/keuangan/ModalFormTransak
 import { ModalHapusTransaksi } from "@/components/admin/keuangan/ModalHapusTransaksi";
 
 export default function AdminKeuanganPage() {
-  const [sidebarTerbuka, setSidebarTerbuka] = useState(false);
-  const [transaksi, setTransaksi] = useState<Transaksi[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { transaksiList: transaksi, setTransaksiList: setTransaksi } =
+    useAdmin();
   const [filterTab, setFilterTab] = useState<FilterTab>("semua");
 
   const [modeForm, setModeForm] = useState<"tambah" | "edit" | null>(null);
@@ -35,34 +34,6 @@ export default function AdminKeuanganPage() {
     setPesanError(teks);
     setTimeout(() => setPesanError(""), 3500);
   };
-
-  // Ambil data transaksi dari Supabase saat halaman dibuka
-  useEffect(() => {
-    const fetchTransaksi = async () => {
-      setLoading(true);
-const { data, error } = await supabase
-  .from("transaksi_keuangan")
-  .select("id, tanggal, keterangan, jenis, nominal")
-  .order("tanggal", { ascending: false });
-
-      if (error) {
-        tampilkanError("Gagal memuat data transaksi dari database.");
-      } else if (data) {
-        setTransaksi(
-          data.map((row) => ({
-            id: String(row.id),
-            tanggal: String(row.tanggal || "-"),
-            keterangan: String(row.keterangan || ""),
-            jenis: row.jenis === "Pengeluaran" ? "Pengeluaran" : "Pemasukan",
-            nominal: Number(row.nominal) || 0,
-          }))
-        );
-      }
-      setLoading(false);
-    };
-
-    fetchTransaksi();
-  }, []);
 
   const tersaring = useMemo(() => {
     if (filterTab === "semua") return transaksi;
@@ -176,12 +147,7 @@ const { data, error } = await supabase
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F5F2EC] text-[#0D1E2B]">
-      <AdminSidebar
-        terbuka={sidebarTerbuka}
-        onTutup={() => setSidebarTerbuka(false)}
-      />
-
+    <>
       <main className="min-w-0 flex-1 px-4 pb-24 pt-4 sm:px-6 lg:px-8 lg:py-8">
         {/* Header Mobile */}
         <div className="flex items-center justify-between border-b border-[#0D1E2B]/8 pb-3 lg:hidden">
@@ -311,11 +277,7 @@ const { data, error } = await supabase
 
         {/* DAFTAR KARTU MOBILE (< lg) */}
         <div className="mt-3 space-y-3 lg:hidden">
-          {loading ? (
-            <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-8 text-center text-xs text-[#0D1E2B]/60">
-              Memuat data transaksi...
-            </div>
-          ) : tersaring.length === 0 ? (
+          {tersaring.length === 0 ? (
             <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-8 text-center text-xs text-[#0D1E2B]/60">
               Belum ada data transaksi.
             </div>
@@ -381,11 +343,7 @@ const { data, error } = await supabase
 
         {/* TABEL DESKTOP (lg:) */}
         <section className="mt-4 hidden rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-6 shadow-xs lg:block">
-          {loading ? (
-            <div className="p-8 text-center text-xs text-[#0D1E2B]/60">
-              Memuat data transaksi...
-            </div>
-          ) : tersaring.length === 0 ? (
+          {tersaring.length === 0 ? (
             <div className="p-8 text-center text-xs text-[#0D1E2B]/60">
               Belum ada data transaksi. Klik Catat Transaksi untuk menambahkan.
             </div>
@@ -474,6 +432,6 @@ const { data, error } = await supabase
           onKonfirmasi={konfirmasiHapus}
         />
       )}
-    </div>
+    </>
   );
 }

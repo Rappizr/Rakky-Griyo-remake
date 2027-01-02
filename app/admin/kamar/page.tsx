@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Plus, Search, Pencil, Trash2, Check } from "lucide-react";
-import { AdminSidebar } from "@/app/admin/AdminSidebar";
 import { supabase } from "@/lib/supabase";
+import { useAdmin } from "@/components/admin/AdminContext";
 import {
   KamarItem,
   StatusKamar,
@@ -13,9 +13,7 @@ import { ModalFormKamar } from "@/components/admin/kamar/ModalFormKamar";
 import { ModalHapusKamar } from "@/components/admin/kamar/ModalHapusKamar";
 
 export default function AdminKamarPage() {
-  const [sidebarTerbuka, setSidebarTerbuka] = useState(false);
-  const [daftarKamar, setDaftarKamar] = useState<KamarItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { kamarList: daftarKamar, setKamarList: setDaftarKamar } = useAdmin();
   const [cari, setCari] = useState("");
   const [filterStatus, setFilterStatus] = useState<"semua" | StatusKamar>(
     "semua"
@@ -38,45 +36,6 @@ export default function AdminKamarPage() {
     setPesanError(teks);
     setTimeout(() => setPesanError(""), 3500);
   };
-
-  // Ambil data kamar dari Supabase saat halaman dibuka
-  useEffect(() => {
-    const fetchKamar = async () => {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from("kamar")
-        .select(
-          "id, nama, info, deskripsi, harga, deposit, diskon_3_bulan, diskon_6_bulan, diskon_12_bulan, status, tipe, foto, foto_urls, fasilitas"
-        )
-        .order("nama", { ascending: true });
-
-      if (error) {
-        tampilkanError("Gagal memuat data kamar dari database.");
-      } else if (data) {
-        setDaftarKamar(
-          data.map((row) => ({
-            id: String(row.id),
-            nama: String(row.nama || ""),
-            info: String(row.info || ""),
-            deskripsi: String(row.deskripsi || ""),
-            harga: Number(row.harga) || 0,
-            deposit: Number(row.deposit) || 0,
-            diskon_3_bulan: Number(row.diskon_3_bulan) || 0,
-            diskon_6_bulan: Number(row.diskon_6_bulan) || 0,
-            diskon_12_bulan: Number(row.diskon_12_bulan) || 0,
-            status: row.status === "Terisi" ? "Terisi" : "Tersedia",
-            tipe: row.tipe === "VIP" ? "VIP" : "Biasa",
-            foto: String(row.foto || ""),
-            foto_urls: Array.isArray(row.foto_urls) ? row.foto_urls : [],
-            fasilitas: Array.isArray(row.fasilitas) ? row.fasilitas : [],
-          }))
-        );
-      }
-      setLoading(false);
-    };
-
-    fetchKamar();
-  }, []);
 
   const kamarTersaring = useMemo(() => {
     return daftarKamar.filter((k) => {
@@ -212,13 +171,7 @@ export default function AdminKamarPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F5F2EC] text-[#0D1E2B]">
-      <AdminSidebar
-        terbuka={sidebarTerbuka}
-        onTutup={() => setSidebarTerbuka(false)}
-      />
-
-      {/* KONTEN UTAMA */}
+    <>
       <main className="min-w-0 flex-1 px-4 pb-24 pt-4 sm:px-6 lg:px-8 lg:py-8">
         {/* Header Mobile */}
         <div className="flex items-center justify-between border-b border-[#0D1E2B]/8 pb-3 lg:hidden">
@@ -296,11 +249,7 @@ export default function AdminKamarPage() {
 
         {/* List Kamar */}
         <div className="mt-4 space-y-3">
-          {loading ? (
-            <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-8 text-center text-xs text-[#0D1E2B]/60">
-              Memuat data kamar...
-            </div>
-          ) : kamarTersaring.length === 0 ? (
+          {kamarTersaring.length === 0 ? (
             <div className="rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-8 text-center text-xs text-[#0D1E2B]/60">
               {daftarKamar.length === 0
                 ? "Belum ada data kamar. Klik Tambah untuk membuat unit kamar baru."
@@ -440,6 +389,6 @@ export default function AdminKamarPage() {
           onKonfirmasi={konfirmasiHapus}
         />
       )}
-    </div>
+    </>
   );
 }

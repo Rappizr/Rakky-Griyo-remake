@@ -133,8 +133,19 @@ export function KartuHasilPesanan({
             <p className="mt-0.5 text-sm font-bold text-[#0D1E2B]">
               {pesanan.periode}
             </p>
+            {pesanan.durasiSkema && (
+              <span className="mt-1 inline-block rounded-full bg-[#F5E6D3] px-2.5 py-0.5 text-[10px] font-semibold text-[#9C6F3E]">
+                {pesanan.durasiSkema}
+              </span>
+            )}
           </div>
           <div>
+            <p className="text-[11px] text-slate-500">Metode Pembayaran</p>
+            <p className="mt-0.5 text-sm font-bold text-[#0D1E2B]">
+              {pesanan.metodePembayaran}
+            </p>
+          </div>
+          <div className="sm:col-span-2">
             <p className="text-[11px] text-slate-500">Total Dibayarkan</p>
             <p className="mt-0.5 font-serif text-xl font-bold text-[#0D1E2B]">
               {pesanan.total}

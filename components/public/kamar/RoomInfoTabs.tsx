@@ -16,6 +16,7 @@ interface RoomInfoTabsProps {
   durasiId: string;
   tanggalMasuk: string;
   checkoutLabel: string;
+  diskonPersen: number;
   diskonMaks: number;
   onChangeDurasi: (id: string) => void;
   onChangeTanggal: (val: string) => void;
@@ -27,11 +28,22 @@ export function RoomInfoTabs({
   durasiId,
   tanggalMasuk,
   checkoutLabel,
+  diskonPersen,
   diskonMaks,
   onChangeDurasi,
   onChangeTanggal,
 }: RoomInfoTabsProps) {
   const [activeTab, setActiveTab] = useState<TabKey>("kamar");
+
+  // Tentukan mulai durasi berapa diskon aktif
+  const labelMulaiDiskon =
+    kamar.diskon_3_bulan > 0
+      ? "Mulai 3 Bln"
+      : kamar.diskon_6_bulan > 0
+      ? "Mulai 6 Bln"
+      : kamar.diskon_12_bulan > 0
+      ? "Mulai 1 Thn"
+      : "";
 
   return (
     <div className="lg:col-span-7">
@@ -85,11 +97,15 @@ export function RoomInfoTabs({
           <span className="text-xs font-bold text-[#0D1E2B]">
             Simulasi Durasi Sewa
           </span>
-          {diskonMaks > 0 && (
-            <span className="rounded-full bg-[#F8EBD8] px-2.5 py-0.5 text-[10px] font-semibold text-[#9A6A2C]">
-              Hemat hingga {diskonMaks}%
+          {diskonPersen > 0 ? (
+            <span className="rounded-full bg-[#D9F2E2] px-2.5 py-0.5 text-[10px] font-semibold text-[#1C6E4B]">
+              Diskon {diskonPersen}% Aktif
             </span>
-          )}
+          ) : diskonMaks > 0 ? (
+            <span className="rounded-full bg-[#F8EBD8] px-2.5 py-0.5 text-[10px] font-semibold text-[#9A6A2C]">
+              {labelMulaiDiskon}: Diskon {diskonMaks}%
+            </span>
+          ) : null}
         </div>
 
         <input

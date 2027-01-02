@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import { X, RefreshCw } from "lucide-react";
-import { Pesanan, StatusPesanan, generatePin } from "./types";
+import {
+  MetodeBayarPesanan,
+  Pesanan,
+  StatusPesanan,
+  generatePin,
+} from "./types";
 
 interface ModalFormPesananProps {
   mode: "tambah" | "edit";
@@ -29,7 +34,12 @@ export function ModalFormPesanan({
   const [formStatus, setFormStatus] = useState<StatusPesanan>(
     pesananAwal?.status ?? "Perlu Verifikasi"
   );
-  const [formPin, setFormPin] = useState(() => pesananAwal?.pin ?? generatePin());
+  const [formMetode, setFormMetode] = useState<MetodeBayarPesanan | "">(
+    pesananAwal?.metodePembayaran ?? ""
+  );
+  const [formPin, setFormPin] = useState(
+    () => pesananAwal?.pin ?? generatePin()
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,6 +54,7 @@ export function ModalFormPesanan({
         nominal: Number(formNominal) || 0,
         status: formStatus,
         pin: formPin.trim() || generatePin(),
+        metodePembayaran: formMetode || undefined,
       },
       mode === "edit" ? pesananAwal?.id : undefined
     );
@@ -151,6 +162,24 @@ export function ModalFormPesanan({
             >
               <option value="Perlu Verifikasi">Perlu Verifikasi</option>
               <option value="Aktif">Aktif</option>
+              <option value="Ditolak">Ditolak</option>
+            </select>
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] font-semibold text-[#0D1E2B]/75">
+              Metode Pembayaran
+            </label>
+            <select
+              value={formMetode}
+              onChange={(e) =>
+                setFormMetode(e.target.value as MetodeBayarPesanan | "")
+              }
+              className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3 py-2 text-xs font-medium outline-none focus:border-[#0D1E2B] focus:bg-white"
+            >
+              <option value="">-- Pilih Metode (Opsional) --</option>
+              <option value="transfer">Transfer Bank</option>
+              <option value="qris">QRIS</option>
+              <option value="cash">Cash (Bayar di Tempat)</option>
             </select>
           </div>
         </div>

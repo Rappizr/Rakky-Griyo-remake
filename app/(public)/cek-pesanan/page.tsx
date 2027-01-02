@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import {
   DataPesanan,
+  formatMetodeBayar,
   formatNomorWa,
   formatRupiah,
+  hitungDurasiSkema,
 } from "@/components/public/cek-pesanan/types";
 import { CekPesananForm } from "@/components/public/cek-pesanan/CekPesananForm";
 import { KartuHasilPesanan } from "@/components/public/cek-pesanan/KartuHasilPesanan";
@@ -21,8 +23,101 @@ export default function HalamanCekPesanan() {
   const [whatsappPemilik, setWhatsappPemilik] = useState("");
   const [alamatProperti, setAlamatProperti] = useState("");
 
+  const cariPesanan = useCallback(
+    async (kodeRaw: string, alamatFallback?: string) => {
+      const kodeBersih = kodeRaw.trim().toUpperCase();
+
+      if (!kodeBersih) {
+        setErrorPencarian("Masukkan kode booking terlebih dahulu.");
+        setPesanan(null);
+        return;
+      }
+
+      setLoading(true);
+      setErrorPencarian("");
+
+      try {
+        const [{ data, error }, { data: pengaturanData }] = await Promise.all([
+          supabase
+            .from("pesanan")
+            .select(
+              "kode, penghuni, nama_kamar, periode, nominal, status, pin_login, metode_pembayaran"
+            )
+            .eq("kode", kodeBersih)
+            .maybeSingle(),
+          alamatFallback || alamatProperti
+            ? Promise.resolve({ data: null })
+            : supabase
+                .from("pengaturan")
+                .select("alamat")
+                .limit(1)
+                .maybeSingle(),
+        ]);
+
+        if (error) {
+          setPesanan(null);
+          setErrorPencarian("Gagal terhubung ke server. Silakan coba lagi.");
+          return;
+        }
+
+        if (!data) {
+          setPesanan(null);
+          setErrorPencarian(`Kode booking "${kodeBersih}" tidak ditemukan.`);
+          return;
+        }
+
+        const alamatFinal =
+          alamatFallback ||
+          alamatProperti ||
+          pengaturanData?.alamat ||
+          "Belum diatur";
+
+        const sudahAktif = data.status === "Aktif";
+        const ditolak = data.status === "Ditolak";
+        const periodeStr = data.periode || "-";
+
+        setPesanan({
+          kodeBooking: data.kode,
+          status: sudahAktif ? "dikonfirmasi" : "menunggu_verifikasi",
+          labelStatus: sudahAktif
+            ? "Kamar Dikonfirmasi"
+            : ditolak
+            ? "Pesanan Ditolak"
+            : "Menunggu Verifikasi Pemilik",
+          waktuDibuat: "Tercatat di sistem",
+          estimasiVerifikasi: sudahAktif
+            ? "Terverifikasi oleh pemilik"
+            : ditolak
+            ? "Ditolak oleh pemilik"
+            : "Estimasi < 2 jam kerja",
+          catatanKunci: sudahAktif
+            ? data.pin_login
+              ? `PIN Smart Lock aktif: ${data.pin_login}`
+              : "Kunci kamar siap diambil"
+            : ditolak
+            ? "Silakan hubungi pemilik untuk info lebih lanjut"
+            : "PIN Smart Lock akan dikirim",
+          namaPenyewa: data.penghuni || "-",
+          unitKamar: data.nama_kamar || "-",
+          periode: periodeStr,
+          durasiSkema: hitungDurasiSkema(periodeStr),
+          metodePembayaran: formatMetodeBayar(data.metode_pembayaran),
+          total: formatRupiah(Number(data.nominal) || 0),
+          lokasi: alamatFinal,
+        });
+      } catch {
+        setPesanan(null);
+        setErrorPencarian("Terjadi kesalahan saat mencari kode booking.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [alamatProperti]
+  );
+
   useEffect(() => {
-    const fetchPengaturan = async () => {
+    const init = async () => {
+      let alamat = "";
       const { data } = await supabase
         .from("pengaturan")
         .select("whatsapp, alamat")
@@ -33,73 +128,33 @@ export default function HalamanCekPesanan() {
         setWhatsappPemilik(formatNomorWa(data.whatsapp));
       }
       if (data?.alamat) {
+        alamat = data.alamat;
         setAlamatProperti(data.alamat);
       }
+
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const kodeDariUrl = params.get("kode")?.trim();
+        const kodeTerakhir = localStorage
+          .getItem("rga-last-booking-code")
+          ?.trim();
+        const kodeFinal = kodeDariUrl || kodeTerakhir;
+
+        if (kodeFinal) {
+          setInputKode(kodeFinal);
+          cariPesanan(kodeFinal, alamat);
+        }
+      } catch {
+        // abaikan jika storage diblokir
+      }
     };
-    fetchPengaturan();
-  }, []);
+
+    init();
+  }, [cariPesanan]);
 
   const handleCari = async (e: React.FormEvent) => {
     e.preventDefault();
-    const kodeBersih = inputKode.trim().toUpperCase();
-
-    if (!kodeBersih) {
-      setErrorPencarian("Masukkan kode booking terlebih dahulu.");
-      setPesanan(null);
-      return;
-    }
-
-    setLoading(true);
-    setErrorPencarian("");
-
-    try {
-      const { data, error } = await supabase
-        .from("pesanan")
-        .select("kode, penghuni, nama_kamar, periode, nominal, status, pin_login")
-        .eq("kode", kodeBersih)
-        .maybeSingle();
-
-      if (error) {
-        setPesanan(null);
-        setErrorPencarian("Gagal terhubung ke server. Silakan coba lagi.");
-        return;
-      }
-
-      if (!data) {
-        setPesanan(null);
-        setErrorPencarian(`Kode booking "${kodeBersih}" tidak ditemukan.`);
-        return;
-      }
-
-      const sudahAktif = data.status === "Aktif";
-
-      setPesanan({
-        kodeBooking: data.kode,
-        status: sudahAktif ? "dikonfirmasi" : "menunggu_verifikasi",
-        labelStatus: sudahAktif
-          ? "Kamar Dikonfirmasi"
-          : "Menunggu Verifikasi Pemilik",
-        waktuDibuat: "Tercatat di sistem",
-        estimasiVerifikasi: sudahAktif
-          ? "Terverifikasi oleh pemilik"
-          : "Estimasi < 2 jam kerja",
-        catatanKunci: sudahAktif
-          ? data.pin_login
-            ? `PIN Smart Lock aktif: ${data.pin_login}`
-            : "Kunci kamar siap diambil"
-          : "PIN Smart Lock akan dikirim",
-        namaPenyewa: data.penghuni || "-",
-        unitKamar: data.nama_kamar || "-",
-        periode: data.periode || "-",
-        total: formatRupiah(Number(data.nominal) || 0),
-        lokasi: alamatProperti || "-",
-      });
-    } catch {
-      setPesanan(null);
-      setErrorPencarian("Terjadi kesalahan saat mencari kode booking.");
-    } finally {
-      setLoading(false);
-    }
+    await cariPesanan(inputKode);
   };
 
   const linkWhatsApp =

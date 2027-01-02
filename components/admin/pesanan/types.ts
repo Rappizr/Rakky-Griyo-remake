@@ -1,16 +1,20 @@
-export type StatusPesanan = "Perlu Verifikasi" | "Aktif";
-export type FilterTab = "semua" | "verifikasi" | "aktif";
+export type StatusPesanan = "Perlu Verifikasi" | "Aktif" | "Ditolak";
+export type FilterTab = "semua" | "verifikasi" | "aktif" | "ditolak";
+export type MetodeBayarPesanan = "transfer" | "qris" | "cash";
 
 export interface Pesanan {
   id: string;
   kode: string;
   penghuni: string;
   telepon: string;
+  kamarId?: string | null;
   kamar: string;
   periode: string;
   nominal: number;
   status: StatusPesanan;
   pin: string;
+  metodePembayaran?: MetodeBayarPesanan;
+  buktiPembayaran?: string | null;
 }
 
 export function generatePin(): string {

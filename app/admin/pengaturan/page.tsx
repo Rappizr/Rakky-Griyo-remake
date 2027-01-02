@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check } from "lucide-react";
-import { AdminSidebar } from "@/app/admin/AdminSidebar";
 import { supabase } from "@/lib/supabase";
 import {
   DATA_KOSONG,
@@ -14,7 +13,6 @@ import { PengaturanPreview } from "@/components/admin/pengaturan/PengaturanPrevi
 import { PengaturanForm } from "@/components/admin/pengaturan/PengaturanForm";
 
 export default function AdminPengaturanPage() {
-  const [sidebarTerbuka, setSidebarTerbuka] = useState(false);
   const [activeTab, setActiveTab] = useState<TabPengaturan>("profil");
 
   const [pengaturanId, setPengaturanId] = useState<string | null>(null);
@@ -36,7 +34,6 @@ export default function AdminPengaturanPage() {
     setTimeout(() => setPesanError(""), 3500);
   };
 
-  // Ambil data pengaturan dari Supabase saat halaman dibuka
   useEffect(() => {
     const fetchPengaturan = async () => {
       setLoading(true);
@@ -170,114 +167,107 @@ export default function AdminPengaturanPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F5F2EC] text-[#0D1E2B]">
-      <AdminSidebar
-        terbuka={sidebarTerbuka}
-        onTutup={() => setSidebarTerbuka(false)}
-      />
-
-      <main className="min-w-0 flex-1 px-4 pb-24 pt-4 sm:px-6 lg:px-8 lg:py-8">
-        {/* Header Mobile */}
-        <div className="flex items-center justify-between border-b border-[#0D1E2B]/8 pb-3 lg:hidden">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#F4F4F4] p-1 shadow-xs">
-              <img
-                src="/images/hero/Logo-Utama.png"
-                alt="Logo"
-                className="h-full w-full object-contain"
-              />
-            </div>
-            <h1 className="font-serif text-base font-bold">Pengaturan Kost</h1>
+    <main className="min-w-0 flex-1 px-4 pb-24 pt-4 sm:px-6 lg:px-8 lg:py-8">
+      {/* Header Mobile */}
+      <div className="flex items-center justify-between border-b border-[#0D1E2B]/8 pb-3 lg:hidden">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#F4F4F4] p-1 shadow-xs">
+            <img
+              src="/images/hero/Logo-Utama.png"
+              alt="Logo"
+              className="h-full w-full object-contain"
+            />
           </div>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1 rounded-full bg-[#EFECE6] px-3 py-1.5 text-[11px] font-semibold text-[#0D1E2B]"
+          <h1 className="font-serif text-base font-bold">Pengaturan Kost</h1>
+        </div>
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1 rounded-full bg-[#EFECE6] px-3 py-1.5 text-[11px] font-semibold text-[#0D1E2B]"
+        >
+          Website
+          <ArrowUpRight className="h-3 w-3" />
+        </Link>
+      </div>
+
+      {/* Header Desktop */}
+      <div className="hidden lg:block">
+        <h1 className="font-serif text-3xl font-bold tracking-tight">
+          Pengaturan Properti &amp; Website
+        </h1>
+        <p className="mt-1 text-xs text-[#0D1E2B]/65">
+          Tambahkan dan kelola profil kost, rekening pembayaran, serta peraturan
+          beranda publik.
+        </p>
+      </div>
+
+      {pesanNotif && (
+        <div className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-[#D9F2E2] px-4 py-2.5 text-xs font-semibold text-[#1C6E4B]">
+          <Check className="h-4 w-4" />
+          {pesanNotif}
+        </div>
+      )}
+
+      {pesanError && (
+        <div className="mt-4 rounded-2xl bg-[#FBEAE8] px-4 py-2.5 text-xs font-semibold text-[#B33A3A]">
+          {pesanError}
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="mt-4 flex w-fit flex-wrap items-center gap-1 rounded-full bg-[#EFECE6] p-1 lg:mt-6">
+        {[
+          { id: "profil", label: "Profil & Kontak", mobile: "Profil" },
+          {
+            id: "rekening",
+            label: "Rekening Pembayaran",
+            mobile: "Rekening",
+          },
+          {
+            id: "hero",
+            label: "Hero & Peraturan Kost",
+            mobile: "Hero & Aturan",
+          },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id as TabPengaturan)}
+            className={`rounded-full px-3.5 py-2 text-[11px] font-semibold transition lg:px-4 lg:text-xs ${
+              activeTab === tab.id
+                ? "bg-[#0D1E2B] text-white"
+                : "text-[#0D1E2B]/65 hover:text-[#0D1E2B]"
+            }`}
           >
-            Website
-            <ArrowUpRight className="h-3 w-3" />
-          </Link>
+            <span className="lg:hidden">{tab.mobile}</span>
+            <span className="hidden lg:inline">{tab.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Grid Form & Live Preview */}
+      {loading ? (
+        <div className="mt-6 rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-8 text-center text-xs text-[#0D1E2B]/60">
+          Memuat pengaturan...
         </div>
+      ) : (
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:mt-6 lg:grid-cols-12 lg:gap-6">
+          <div className="order-1 lg:order-2 lg:col-span-5">
+            <PengaturanPreview activeTab={activeTab} formData={formData} />
+          </div>
 
-        {/* Header Desktop */}
-        <div className="hidden lg:block">
-          <h1 className="font-serif text-3xl font-bold tracking-tight">
-            Pengaturan Properti &amp; Website
-          </h1>
-          <p className="mt-1 text-xs text-[#0D1E2B]/65">
-            Tambahkan dan kelola profil kost, rekening pembayaran, serta
-            peraturan beranda publik.
-          </p>
+          <div className="order-2 lg:order-1 lg:col-span-7">
+            <PengaturanForm
+              activeTab={activeTab}
+              formData={formData}
+              tabKosong={tabKosong}
+              adaPerubahan={adaPerubahan}
+              onUpdateField={updateField}
+              onKosongkan={handleKosongkanTab}
+              onSimpan={handleSimpan}
+            />
+          </div>
         </div>
-
-        {pesanNotif && (
-          <div className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-[#D9F2E2] px-4 py-2.5 text-xs font-semibold text-[#1C6E4B]">
-            <Check className="h-4 w-4" />
-            {pesanNotif}
-          </div>
-        )}
-
-        {pesanError && (
-          <div className="mt-4 rounded-2xl bg-[#FBEAE8] px-4 py-2.5 text-xs font-semibold text-[#B33A3A]">
-            {pesanError}
-          </div>
-        )}
-
-        {/* Tabs */}
-        <div className="mt-4 flex w-fit flex-wrap items-center gap-1 rounded-full bg-[#EFECE6] p-1 lg:mt-6">
-          {[
-            { id: "profil", label: "Profil & Kontak", mobile: "Profil" },
-            {
-              id: "rekening",
-              label: "Rekening Pembayaran",
-              mobile: "Rekening",
-            },
-            {
-              id: "hero",
-              label: "Hero & Peraturan Kost",
-              mobile: "Hero & Aturan",
-            },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id as TabPengaturan)}
-              className={`rounded-full px-3.5 py-2 text-[11px] font-semibold transition lg:px-4 lg:text-xs ${
-                activeTab === tab.id
-                  ? "bg-[#0D1E2B] text-white"
-                  : "text-[#0D1E2B]/65 hover:text-[#0D1E2B]"
-              }`}
-            >
-              <span className="lg:hidden">{tab.mobile}</span>
-              <span className="hidden lg:inline">{tab.label}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* Grid Form & Live Preview */}
-        {loading ? (
-          <div className="mt-6 rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-8 text-center text-xs text-[#0D1E2B]/60">
-            Memuat pengaturan...
-          </div>
-        ) : (
-          <div className="mt-5 grid grid-cols-1 gap-5 lg:mt-6 lg:grid-cols-12 lg:gap-6">
-            <div className="order-1 lg:order-2 lg:col-span-5">
-              <PengaturanPreview activeTab={activeTab} formData={formData} />
-            </div>
-
-            <div className="order-2 lg:order-1 lg:col-span-7">
-              <PengaturanForm
-                activeTab={activeTab}
-                formData={formData}
-                tabKosong={tabKosong}
-                adaPerubahan={adaPerubahan}
-                onUpdateField={updateField}
-                onKosongkan={handleKosongkanTab}
-                onSimpan={handleSimpan}
-              />
-            </div>
-          </div>
-        )}
-      </main>
-    </div>
+      )}
+    </main>
   );
 }

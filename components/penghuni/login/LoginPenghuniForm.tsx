@@ -36,16 +36,16 @@ export function LoginPenghuniForm({
       )}
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-        {/* Input No. WA / Kode Booking */}
+        {/* Input No. WA / Kode Booking / Email */}
         <div>
           <label className="block text-[11px] font-semibold text-[#0D1E2B]">
-            Nomor WhatsApp / Kode Booking
+            No. WhatsApp / Kode Booking / Email
           </label>
           <input
             type="text"
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
-            placeholder="Masukkan Nomor WA atau Kode Booking"
+            placeholder="Masukkan No. WA, Kode Booking, atau Email"
             className="mt-1.5 w-full rounded-xl border border-[#0D1E2B]/15 bg-[#F3EFE8] px-3.5 py-3 text-sm outline-none transition focus:border-[#0D1E2B] focus:bg-white"
           />
         </div>

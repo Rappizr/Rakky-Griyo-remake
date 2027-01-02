@@ -1,7 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import {
+  X,
+  Snowflake,
+  ShowerHead,
+  Tv,
+  Wifi,
+  Armchair,
+  Trees,
+  CheckCircle2,
+} from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { KamarItem, SEMUA_FASILITAS, StatusKamar, TipeKamar } from "./types";
 
@@ -20,6 +29,35 @@ function formatAngkaTitik(val: string) {
   const digits = val.replace(/\D/g, "");
   if (!digits) return "";
   return Number(digits).toLocaleString("id-ID");
+}
+
+function getIkonFasilitas(nama: string) {
+  const teks = nama.toLowerCase();
+  if (teks.includes("ac")) return Snowflake;
+  if (
+    teks.includes("water heater") ||
+    teks.includes("air hangat") ||
+    teks.includes("km") ||
+    teks.includes("kamar mandi") ||
+    teks.includes("shower")
+  ) {
+    return ShowerHead;
+  }
+  if (teks.includes("tv")) return Tv;
+  if (teks.includes("wifi") || teks.includes("internet")) return Wifi;
+  if (
+    teks.includes("meja") ||
+    teks.includes("lemari") ||
+    teks.includes("kasur") ||
+    teks.includes("kursi") ||
+    teks.includes("bed")
+  ) {
+    return Armchair;
+  }
+  if (teks.includes("balkon") || teks.includes("taman") || teks.includes("view")) {
+    return Trees;
+  }
+  return CheckCircle2;
 }
 
 export function ModalFormKamar({
@@ -531,10 +569,11 @@ export function ModalFormKamar({
           <div className="mt-2 flex flex-wrap gap-2">
             {daftarOpsiFasilitas.map((fas) => {
               const aktif = formFasilitas.includes(fas);
+              const IconFas = getIkonFasilitas(fas);
               return (
                 <div
                   key={fas}
-                  className={`inline-flex items-center gap-1.5 rounded-full py-1 pl-3.5 pr-1.5 text-[11px] font-semibold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-full py-1 pl-3 pr-1.5 text-[11px] font-semibold transition ${
                     aktif
                       ? "bg-[#0D1E2B] text-white"
                       : "bg-[#EAE5DC] text-[#0D1E2B]/70 hover:bg-[#DDD5C8]"
@@ -543,8 +582,9 @@ export function ModalFormKamar({
                   <button
                     type="button"
                     onClick={() => toggleFasilitasForm(fas)}
-                    className="cursor-pointer"
+                    className="inline-flex cursor-pointer items-center gap-1.5"
                   >
+                    <IconFas className="h-3.5 w-3.5 shrink-0" />
                     {fas}
                   </button>
                   <button

@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2 } from "lucide-react";
-import { DEPOSIT_DEFAULT, KamarCheckout, formatRupiah } from "./types";
+import { KamarCheckout, formatRupiah } from "./types";
 
 interface CheckoutSummaryProps {
   kamar: KamarCheckout | null;
@@ -9,6 +9,9 @@ interface CheckoutSummaryProps {
   checkIn: string;
   checkout: string;
   biayaSewa: number;
+  potongan: number;
+  diskonPersen: number;
+  depositKamar: number;
   total: number;
   loadingSubmit: boolean;
 }
@@ -19,9 +22,14 @@ export function CheckoutSummary({
   checkIn,
   checkout,
   biayaSewa,
+  potongan,
+  diskonPersen,
+  depositKamar,
   total,
   loadingSubmit,
 }: CheckoutSummaryProps) {
+  const totalNormal = total + potongan;
+
   return (
     <aside className="hidden lg:col-span-5 lg:block">
       <div className="sticky top-24 rounded-3xl border border-[#0D1E2B]/8 bg-[#FAF8F4] p-6 shadow-sm">
@@ -69,21 +77,36 @@ export function CheckoutSummary({
               {formatRupiah(biayaSewa)}
             </span>
           </div>
-          <div className="flex items-center justify-between text-[#0D1E2B]/70">
-            <span>Deposit Keamanan</span>
-            <span className="font-semibold text-[#0D1E2B]">
-              {formatRupiah(DEPOSIT_DEFAULT)}
-            </span>
-          </div>
+          {potongan > 0 && (
+            <div className="flex items-center justify-between text-[#1C6E4B]">
+              <span>Diskon Durasi ({diskonPersen}%)</span>
+              <span className="font-semibold">-{formatRupiah(potongan)}</span>
+            </div>
+          )}
+          {depositKamar > 0 && (
+            <div className="flex items-center justify-between text-[#0D1E2B]/70">
+              <span>Deposit Keamanan</span>
+              <span className="font-semibold text-[#0D1E2B]">
+                {formatRupiah(depositKamar)}
+              </span>
+            </div>
+          )}
         </div>
 
-        <div className="mt-4 flex items-center justify-between border-t border-[#0D1E2B]/10 pt-4">
+        <div className="mt-4 flex items-end justify-between border-t border-[#0D1E2B]/10 pt-4">
           <span className="text-sm font-bold text-[#0D1E2B]">
             Total Pembayaran
           </span>
-          <span className="font-serif text-xl font-bold text-[#0D1E2B]">
-            {formatRupiah(total)}
-          </span>
+          <div className="text-right">
+            {potongan > 0 && (
+              <p className="text-[11px] text-[#0D1E2B]/45 line-through">
+                {formatRupiah(totalNormal)}
+              </p>
+            )}
+            <span className="font-serif text-xl font-bold text-[#0D1E2B]">
+              {formatRupiah(total)}
+            </span>
+          </div>
         </div>
 
         <button

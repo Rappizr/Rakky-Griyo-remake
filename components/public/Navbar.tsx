@@ -39,6 +39,21 @@ export function Navbar() {
   const pathname = usePathname();
   const [activeHash, setActiveHash] = useState<string>("");
   const [whatsappPemilik, setWhatsappPemilik] = useState<string>("");
+  const [sudahLogin, setSudahLogin] = useState<boolean>(false);
+
+  useEffect(() => {
+    const cekSesi = () => {
+      try {
+        const raw =
+          localStorage.getItem("penghuni_session") ||
+          sessionStorage.getItem("penghuni_session");
+        setSudahLogin(Boolean(raw));
+      } catch {
+        setSudahLogin(false);
+      }
+    };
+    cekSesi();
+  }, [pathname]);
 
   useEffect(() => {
     const fetchWhatsapp = async () => {
@@ -81,6 +96,7 @@ export function Navbar() {
   };
 
   const linkWa = whatsappPemilik ? `https://wa.me/${whatsappPemilik}` : "#";
+  const hrefAkun = sudahLogin ? "/penghuni" : "/penghuni/login";
 
   return (
     <>
@@ -147,14 +163,14 @@ export function Navbar() {
             })}
           </nav>
 
-          {/* Tombol Masuk Penghuni + CTA WA */}
+          {/* Tombol Masuk Penghuni / Dashboard + CTA WA */}
           <div className="flex shrink-0 items-center gap-2">
             <Link
-              href="/penghuni/login"
+              href={hrefAkun}
               className="hidden items-center gap-1.5 rounded-full border border-white/25 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/10 sm:inline-flex"
             >
               <UserRound className="h-3.5 w-3.5" />
-              Masuk
+              {sudahLogin ? "Dashboard" : "Masuk"}
             </Link>
 
             {whatsappPemilik && (
@@ -237,7 +253,7 @@ export function Navbar() {
             </Link>
           )}
           <Link
-            href="/penghuni/login"
+            href={hrefAkun}
             className={`flex flex-col items-center gap-0.5 text-[10px] ${
               pathname.startsWith("/penghuni")
                 ? "font-semibold text-[#0D1E2B]"
@@ -245,7 +261,7 @@ export function Navbar() {
             }`}
           >
             <UserRound className="h-4 w-4" />
-            Akun
+            {sudahLogin ? "Dashboard" : "Akun"}
           </Link>
         </div>
       </nav>
